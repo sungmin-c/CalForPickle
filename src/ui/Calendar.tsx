@@ -5,7 +5,7 @@ import { holidayName, usHolidayName } from "../holidays";
 import { lang, tr, type Title } from "../i18n";
 import { expand } from "../recur";
 import { addDays, addMonths, byTime, monthDays, onDay, timeLabel, weekDays } from "./dates";
-import { clampLines, commitDay, dayList, fitRows, reflow, type Draft } from "./dayList";
+import { clampLines, commitDay, dayList, fitRows, reflow, toggleDone, type Draft } from "./dayList";
 import { Modal } from "./Dialogs";
 import { Dot } from "./icons";
 import { memoBox } from "./memoBox";
@@ -176,7 +176,7 @@ export function Calendar(p: {
               {/* Handlers on the label: a click on its padding must not reach the cell's double-click either. */}
               <label class="hit" onClick={(x) => x.stopPropagation()} onDblClick={(x) => x.stopPropagation()}>
                 <input type="checkbox" tabIndex={tab} checked={t.status === "done"} aria-label={tr.doneLabel(t.title)}
-                  onChange={() => p.onSaveTasks([{ ...t, status: t.status === "done" ? "todo" : "done" }])} />
+                  onChange={() => p.onSaveTasks(toggleDone(d, lines, t.id))} />
               </label>
               <Dot color={t.color} />
               <span>{t.title}</span>
@@ -326,7 +326,7 @@ export function DayEditor(p: {
               <li key={r.id} class="txt">
                 <label class="hit">
                   <input type="checkbox" tabIndex={-1} checked={r.done} aria-label={tr.doneLabel(r.title || tr.blankLine)}
-                    onChange={() => setRows(rows.map((x, j) => (j === i ? { ...x, done: !x.done } : x)))} />
+                    onChange={() => setRows(rows.map((x, j) => (j === i ? { ...x, done: !x.done, doneAt: Date.now() } : x)))} />
                 </label>
                 {r.title}
               </li>

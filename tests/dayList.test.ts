@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { clampLines, commitDay, dayList, fitRows, reflow } from "../src/ui/dayList";
+import { clampLines, commitDay, dayList, fitRows, reflow, toggleDone } from "../src/ui/dayList";
+import type { Task } from "../src/model";
 import { task } from "./fixtures";
 
 const D = "2026-11-20";
@@ -74,7 +75,7 @@ describe("commitDay", () => {
     ]);
     expect(out).toEqual([
       { id: "n", title: "새 줄", status: "todo", due: D, order: 0, notes: "", updatedAt: "", deleted: false },
-      { ...old[0], title: "첫째 고침", status: "done", order: 1 },
+      { ...old[0], title: "첫째 고침", status: "done", order: 2, openOrder: 1 },
       { ...old[1], deleted: true },
     ]);
   });
@@ -92,6 +93,50 @@ describe("commitDay", () => {
   it("gives imported tasks without order an order on first edit", () => {
     const prev = [task({ id: "a", due: D, title: "가" })];
     expect(commitDay(D, prev, [{ id: "a", title: "가", done: false }])).toEqual([{ ...prev[0], order: 0 }]);
+  });
+});
+
+describe("checking off in a day cell", () => {
+  const abcd = ["A", "B", "C", "D"].map((id, order) => task({ id, due: D, title: id, order }));
+  const apply = (list: Task[], changed: Task[]) => dayList(list.map((t) => changed.find((c) => c.id === t.id) ?? t), D);
+  const click = (list: Task[], id: string) => apply(list, toggleDone(D, list, id));
+  const ids = (list: Task[]) => list.map((t) => t.id).join("");
+
+  it("stacks checked tasks at the bottom in the order they were checked", () => {
+    const one = click(abcd, "B");
+    expect(ids(one)).toBe("ACDB");
+    expect(ids(click(one, "A"))).toBe("CDBA");
+  });
+
+  it("saves only the checked task", () => {
+    expect(toggleDone(D, abcd, "B")).toEqual([{ ...abcd[1], status: "done", order: 4, openOrder: 1 }]);
+  });
+
+  it("puts an unchecked task back where it was", () => {
+    const both = click(click(abcd, "B"), "A");
+    expect(ids(click(both, "B"))).toBe("BCDA");
+    expect(ids(click(click(both, "B"), "A"))).toBe("ABCD");
+    expect(ids(click(click(both, "A"), "B"))).toBe("ABCD");
+    expect(click(click(both, "A"), "B").every((t) => t.openOrder === undefined)).toBe(true);
+  });
+
+  it("keeps the place when a line above it is deleted in the editor", () => {
+    const done = click(abcd, "B"); // A C D | B
+    const changed = commitDay(D, done, done.slice(1).map((t) => ({ id: t.id, title: t.title, done: t.status === "done" })));
+    const left = apply(done, changed).filter((t) => !t.deleted);
+    expect(ids(click(left, "B"))).toBe("BCD");
+  });
+
+  it("follows the click order of lines checked inside the editor", () => {
+    const out = commitDay(D, abcd, abcd.map((t) => ({ id: t.id, title: t.title, done: t.id < "C", doneAt: t.id === "B" ? 1 : 2 })));
+    expect(ids(apply(abcd, out))).toBe("CDBA");
+  });
+
+  it("orders imported tasks without order, and keeps an untitled one", () => {
+    const list = dayList([task({ id: "a", due: D, title: "" }), task({ id: "b", due: D, title: "나" })], D);
+    const next = click(list, "a");
+    expect(ids(next)).toBe("ba");
+    expect(next.some((t) => t.deleted)).toBe(false);
   });
 });
 

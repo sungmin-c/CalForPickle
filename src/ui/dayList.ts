@@ -6,6 +6,7 @@ export interface Draft {
   id: string;
   title: string;
   done: boolean;
+  doneAt?: number; // when it was checked in this edit
 }
 
 /** The day's lines are edited as one text. Give each line of the edited text its task back: lines that are unchanged at the
@@ -31,26 +32,55 @@ export function dayList(tasks: Task[], day: string): Task[] {
     .sort((a, b) => rank(a) - rank(b) || (a.order ?? Infinity) - (b.order ?? Infinity) || cmp(a.title, b.title) || cmp(a.id, b.id));
 }
 
-/** Tasks to save after editing a cell: drafts become order 0..n-1, blank lines drop, missing originals are deleted. */
+/** Tasks to save after editing a cell: blank lines drop, missing originals are deleted. Open lines are numbered in line order.
+ *  A line checked off goes below every other, in the order they were checked, and keeps its place in `openOrder`;
+ *  that place stays counted in the numbering, so unchecking puts it back. */
 export function commitDay(day: string, original: Task[], drafts: Draft[]): Task[] {
   const byId = new Map(original.map((t) => [t.id, t]));
-  const out: Task[] = [];
-  const kept = new Set<string>();
-  let order = 0;
-  for (const d of drafts) {
-    const title = d.title.trim();
-    if (!title) continue;
-    const prev = byId.get(d.id);
-    kept.add(d.id);
-    const status = d.done ? "done" : prev && prev.status !== "done" ? prev.status : "todo";
-    const next: Task = prev
-      ? { ...prev, title, status, order }
-      : { id: d.id, title, status, due: day, order, notes: "", updatedAt: "", deleted: false };
-    order++;
-    if (!prev || prev.title !== next.title || prev.status !== next.status || prev.order !== next.order) out.push(next);
+  const lines = drafts
+    // An untouched untitled task stays: only a line the user blanked is dropped.
+    .filter((d) => d.title.trim() || byId.get(d.id)?.title === d.title)
+    .map((d) => {
+      const prev = byId.get(d.id);
+      const status: Task["status"] = d.done ? "done" : prev && prev.status !== "done" ? prev.status : "todo";
+      const title = d.title.trim();
+      const next: Task = prev
+        ? { ...prev, title, status }
+        : { id: d.id, title, status, due: day, notes: "", updatedAt: "", deleted: false };
+      if (!d.done) delete next.openOrder;
+      return { d, prev, next };
+    });
+
+  // Places: open and newly checked lines in line order, with the remembered places of checked (or just unchecked) ones merged back.
+  const held = lines.filter((l) => l.prev?.status === "done" && l.prev.openOrder !== undefined).sort((a, b) => a.prev!.openOrder! - b.prev!.openOrder!);
+  const places: typeof lines = [];
+  let h = 0;
+  for (const l of lines) {
+    if (held.includes(l) || (l.d.done && l.prev?.status === "done")) continue;
+    while (h < held.length && held[h].prev!.openOrder! < (l.prev?.order ?? -1)) places.push(held[h++]);
+    places.push(l);
   }
+  places.push(...held.slice(h));
+  places.forEach((l, i) => {
+    if (l.d.done) l.next.openOrder = i;
+    else l.next.order = i;
+  });
+
+  let last = Math.max(places.length - 1, ...lines.map((l) => (l.d.done ? l.prev?.order ?? -1 : -1)));
+  for (const l of lines) if (l.d.done && l.prev?.status === "done") l.next.order = l.prev.order ?? ++last;
+  const fresh = lines.filter((l) => l.d.done && l.prev?.status !== "done").sort((a, b) => (a.d.doneAt ?? 0) - (b.d.doneAt ?? 0));
+  for (const l of fresh) l.next.order = ++last;
+
+  const keys = ["title", "status", "order", "openOrder"] as const;
+  const out = lines.filter(({ prev, next }) => !prev || keys.some((k) => prev[k] !== next[k])).map((l) => l.next);
+  const kept = new Set(lines.map((l) => l.d.id));
   for (const t of original) if (!kept.has(t.id)) out.push({ ...t, deleted: true });
   return out;
+}
+
+/** Tasks to save after a click on one checkbox of a day cell. */
+export function toggleDone(day: string, list: Task[], id: string): Task[] {
+  return commitDay(day, list, list.map((t) => ({ id: t.id, title: t.title, done: (t.status === "done") !== (t.id === id) })));
 }
 
 /** How many of a cell's rows to show, given each row's bottom edge in the list box (ascending).

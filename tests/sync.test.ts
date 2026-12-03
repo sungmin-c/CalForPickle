@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseTasks, serializeEvents, serializeTasks } from "../src/model";
 import { createSync, shouldDailyPull, type Local, type Remote } from "../src/sync";
+import { dayList, toggleDone } from "../src/ui/dayList";
 import { ev, task } from "./fixtures";
 
 const at = (s: string) => new Date(s);
@@ -72,7 +73,7 @@ describe("5. app edit right after a Pickle push", () => {
     await sync.load();
     await sync.syncNow();
     expect(sync.status().state).toBe("done");
-    expect(r.files["AGENT_GUIDE.md"]).toMatch(/^<!-- agent-guide v9 -->/);
+    expect(r.files["AGENT_GUIDE.md"]).toMatch(/^<!-- agent-guide v10 -->/);
     expect(r.files["AGENT_GUIDE.md"]).toContain("generatedAt");
     expect(r.files["AGENT_GUIDE.md"]).toContain("`notes`는 `\"\"`로 둔다");
 
@@ -233,5 +234,31 @@ describe("upcoming.json duplicate PUT (handoff §2-8)", () => {
   });
   it("a new day writes it again even if nothing else changed (generatedAt must be today)", async () => {
     expect(await run(["2026-11-15T09:00:00+09:00", "2026-11-16T07:00:00+09:00"])).toBe(2);
+  });
+});
+
+describe("checking off a day task syncs its place", () => {
+  it("pushes order, openOrder and a newer updatedAt for the checked task only", async () => {
+    const day = "2026-11-20";
+    const seed = ["A", "B", "C"].map((id, order) => task({ id, title: id, due: day, order }));
+    const r = fakeRemote({ "data/tasks.json": serializeTasks(seed) });
+    const sync = createSync({ remote: r.remote, local: memLocal(), now: () => at("2026-11-16T09:00:00+09:00") });
+    await sync.load();
+    await sync.syncNow();
+    const click = async () => {
+      for (const t of toggleDone(day, dayList(sync.tasks(), day), "B")) await sync.saveTask(t);
+      await sync.push();
+      return parseTasks(r.files["data/tasks.json"]);
+    };
+
+    const [a, b, c] = await click();
+    expect(b).toMatchObject({ status: "done", order: 3, openOrder: 1 });
+    expect(Date.parse(b.updatedAt)).toBeGreaterThan(Date.parse(seed[1].updatedAt));
+    expect([a, c]).toEqual([seed[0], seed[2]]);
+
+    const back = (await click())[1];
+    expect(back).toMatchObject({ status: "todo", order: 1 });
+    expect(back.openOrder).toBeUndefined();
+    expect(Date.parse(back.updatedAt)).toBeGreaterThan(Date.parse(b.updatedAt));
   });
 });

@@ -28,6 +28,7 @@ export interface Task {
   due?: string;
   priority?: Priority;
   order?: number; // position within the due day's cell
+  openOrder?: number; // order before it was checked off, restored on uncheck
   notes: string;
   updatedAt: string;
   deleted: boolean;
@@ -37,7 +38,7 @@ export type Item = Event | Task;
 
 // Key order is the on-disk order (DESIGN §4.1). Changing it reorders every line in the repo.
 const EVENT_KEYS = ["id", "title", "color", "start", "end", "allDay", "tz", "recurrence", "exdates", "location", "notes", "updatedAt", "deleted"] as const;
-const TASK_KEYS = ["id", "title", "color", "status", "due", "priority", "order", "notes", "updatedAt", "deleted"] as const;
+const TASK_KEYS = ["id", "title", "color", "status", "due", "priority", "order", "openOrder", "notes", "updatedAt", "deleted"] as const;
 const STATUSES = ["todo", "doing", "done"];
 const PRIORITIES = ["high", "normal", "low"];
 
@@ -165,9 +166,11 @@ export function normalizeTask(raw: unknown): Task {
     if (!PRIORITIES.includes(o.priority as string)) fail(`priority "${String(o.priority)}"`);
     t.priority = o.priority as Priority;
   }
-  if (o.order !== undefined) {
-    if (!Number.isInteger(o.order) || (o.order as number) < 0) fail(`order "${String(o.order)}"`);
-    t.order = o.order as number;
+  for (const k of ["order", "openOrder"] as const) {
+    const v = o[k];
+    if (v === undefined) continue;
+    if (!Number.isInteger(v) || (v as number) < 0) fail(`${k} "${String(v)}"`);
+    t[k] = v as number;
   }
   return t;
 }
