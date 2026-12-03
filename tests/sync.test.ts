@@ -72,8 +72,9 @@ describe("5. app edit right after a Pickle push", () => {
     await sync.load();
     await sync.syncNow();
     expect(sync.status().state).toBe("done");
-    expect(r.files["AGENT_GUIDE.md"]).toMatch(/^<!-- agent-guide v8 -->/);
+    expect(r.files["AGENT_GUIDE.md"]).toMatch(/^<!-- agent-guide v9 -->/);
     expect(r.files["AGENT_GUIDE.md"]).toContain("generatedAt");
+    expect(r.files["AGENT_GUIDE.md"]).toContain("`notes`는 `\"\"`로 둔다");
 
     // Pickle commits a new task directly to the repo.
     const pickle = task({ id: "p", title: "from pickle", updatedAt: "2026-11-15T09:30:00.000+09:00" });

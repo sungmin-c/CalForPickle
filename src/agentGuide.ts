@@ -1,5 +1,5 @@
 export const GUIDE_PATH = "AGENT_GUIDE.md";
-const MARKER = "<!-- agent-guide v8 -->";
+const MARKER = "<!-- agent-guide v9 -->";
 
 /** Rewrite the repo guide when it is missing or carries another version marker (DESIGN §4.3). */
 export function needsGuide(text: string | undefined): boolean {
@@ -25,7 +25,7 @@ upcoming.json             앱이 재생성하는 요약 (편집 금지)
 ## 2. 일정(event)과 태스크(task) 중 무엇으로 쓸지
 
 - 기본은 태스크다. 사용자가 반복·루틴을 명시적으로 부탁하지 않은 일정은 \`data/tasks.json\`에 태스크로 쓴다. 그 날짜를 \`due\`에 넣으면 앱의 그 날짜 칸에 체크박스 할 일로 보인다.
-  - 시각이 있으면 제목 앞에 붙인다: \`"17:00 회의"\`. 끝 시각·장소 등 나머지는 \`notes\`에 쓴다.
+  - 날짜 칸의 태스크는 사용자가 칸을 열고 한 줄을 직접 입력하는 것과 같다. 칸에는 \`title\`만 보이고 \`notes\`는 어디에도 보이지 않으므로, 보여 줄 내용은 전부 \`title\` 한 줄에 쓰고 \`notes\`는 \`""\`로 둔다. 시각은 앞에 붙인다: \`"17:00 회의 · 강남역 2번 출구"\`. 기존 태스크에 내용을 더할 때도 \`title\` 뒤에 \` · \`로 이어 쓴다.
 - 반복·루틴("매주", "매일", "루틴으로" 등)을 명시적으로 부탁받았을 때만 \`recurrence\`가 있는 일정을 \`data/events/\`에 쓴다.
 - 이미 있는 항목을 고칠 때는 그 항목의 종류를 바꾸지 않는다.
 
