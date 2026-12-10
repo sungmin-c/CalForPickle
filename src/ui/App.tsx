@@ -80,9 +80,15 @@ async function canPin() {
 }
 
 
-async function applyAutostart(on: boolean) {
-  if (!import.meta.env.PROD) return; // a dev run would register the target\debug exe in the Run key
-  if ((await invoke<boolean>("autostart_enabled")) !== on) await invoke("autostart_set", { on });
+// One at a time, in click order: the commands run off the main thread, so a second click could overtake the first.
+let autostartQueue: Promise<unknown> = Promise.resolve();
+function applyAutostart(on: boolean) {
+  const next = autostartQueue.catch(() => {}).then(async () => {
+    if (!import.meta.env.PROD) return; // a dev run would register the target\debug exe in the Run key
+    if ((await invoke<boolean>("autostart_enabled")) !== on) await invoke("autostart_set", { on });
+  });
+  autostartQueue = next;
+  return next;
 }
 
 const ICON: Record<SyncState, () => preact.JSX.Element> = { done: Check, pending: Clock, offline: Offline, merged: Merge };

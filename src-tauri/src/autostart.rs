@@ -23,13 +23,14 @@ fn ps(script: &str, exe: &str) -> Result<String, String> {
     }
 }
 
-#[tauri::command]
+// async: PowerShell takes seconds, and the main thread also runs the system-wide mouse hook (desktop.rs).
+#[tauri::command(async)]
 pub fn autostart_enabled() -> Result<bool, String> {
     let script = format!("if (Get-ScheduledTask -TaskName '{TASK}' -ErrorAction SilentlyContinue) {{ 'yes' }} else {{ 'no' }}");
     Ok(ps(&script, "")? == "yes")
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn autostart_set(on: bool) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let exe = exe.to_string_lossy();
