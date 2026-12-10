@@ -1,4 +1,4 @@
-//! GitHub PAT in Windows Credential Manager. The token is never returned to the webview.
+//! GitHub token (PAT or OAuth) in Windows Credential Manager. The token is never returned to the webview.
 
 use keyring::{Entry, Error};
 
@@ -17,13 +17,18 @@ pub fn token() -> Result<String, String> {
     })
 }
 
-#[tauri::command]
-pub fn secret_set(token: String) -> Result<(), String> {
+/// Replaces the stored token (PAT or OAuth).
+pub fn store(token: &str) -> Result<(), String> {
     let t = token.trim();
     if t.is_empty() {
         return Err("empty token".into());
     }
     entry()?.set_password(t).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn secret_set(token: String) -> Result<(), String> {
+    store(&token)
 }
 
 #[tauri::command]

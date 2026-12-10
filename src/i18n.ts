@@ -83,7 +83,8 @@ const ko = {
     pending: ["대기", "올릴 변경이 있습니다. 마지막 편집 15초 뒤에 올립니다"],
     offline: ["오프라인", "GitHub에 닿지 못했습니다. 변경은 이 PC에 저장돼 있습니다"],
     merged: ["병합됨", "GitHub에 있던 변경을 합쳤습니다"],
-  } as Record<"done" | "pending" | "offline" | "merged", [string, string]>,
+    auth: ["다시 연결", "GitHub가 저장된 토큰을 거부했습니다. 변경은 이 PC에 저장돼 있습니다"],
+  } as Record<"done" | "pending" | "offline" | "merged" | "auth", [string, string]>,
 
   // App notices
   fatal: "시작하지 못했습니다: ", loading: "불러오는 중…",
@@ -95,6 +96,7 @@ const ko = {
   held: (files: string) => `GitHub의 ${files} 을(를) 읽지 못해 병합을 보류했습니다. 레포에서 JSON을 고친 뒤 지금 동기화를 누르세요.`,
   clockSkew: "받은 항목의 수정 시각이 이 PC 시계보다 10분 넘게 앞섭니다. 이 PC와 Pickle 쪽 시계를 확인하세요.",
   unreachable: (e: string) => `GitHub에 닿지 못했습니다: ${e}`,
+  reauth: "GitHub 로그인이 만료되었거나 취소되었습니다. 설정에서 다시 연결하세요.",
   publicNow: "연결한 저장소가 공개(public)로 바뀌었습니다. 일정이 노출되지 않도록 올리기를 멈췄습니다. 저장소를 private로 되돌린 뒤 지금 동기화를 누르세요.",
   publicRepo: "공개(public) 저장소에는 연결할 수 없습니다. 누구나 일정을 볼 수 있게 됩니다. private 저장소를 만들어 쓰세요.",
 
@@ -168,6 +170,11 @@ const ko = {
   token: "GitHub 토큰 (PAT)", tokenSaved: ", 저장됨", tokenPlaceholder: "바꿀 때만 입력",
   tokenHint: "fine-grained 토큰, 이 레포 하나만, Contents 읽기·쓰기 권한이면 됩니다. Windows 자격 증명 관리자에 저장하고 다시 표시하지 않습니다.",
   disconnect: "연결 해제", connect: "저장하고 연결",
+  githubLogin: "GitHub로 연결", manualToken: "고급: 토큰 직접 입력",
+  oauthHint: "내 계정의 비공개 저장소 calforpickle-data에 동기화하고, 없으면 새로 만듭니다. GitHub가 요청하는 repo 권한은 이 저장소뿐 아니라 내 모든 저장소에 대한 읽기·쓰기 권한입니다. 토큰은 Windows 자격 증명 관리자에만 저장합니다.",
+  deviceStep: "GitHub 페이지에서 로그인하고 아래 코드를 입력하세요. 승인하면 자동으로 연결됩니다.",
+  copyCode: "코드 복사", openGithub: "GitHub 열기", codeCopied: "코드를 복사했습니다.",
+  codeExpired: "코드가 만료되었습니다. 다시 연결하세요.", loginDenied: "GitHub에서 승인을 거절했습니다.",
   badName: "owner와 repo에는 영문, 숫자, . _ - 만 쓸 수 있습니다.",
   needToken: "GitHub 토큰을 입력하세요.",
   connectedMsg: "저장했습니다. 지금 GitHub에서 받아옵니다.",
@@ -262,6 +269,7 @@ const en: typeof ko = {
     pending: ["Waiting", "Changes to upload. They go up 15 seconds after the last edit"],
     offline: ["Offline", "Couldn't reach GitHub. Your changes are saved on this PC"],
     merged: ["Merged", "Changes from GitHub were merged in"],
+    auth: ["Reconnect", "GitHub rejected the saved token. Your changes are saved on this PC"],
   },
 
   fatal: "Couldn't start: ", loading: "Loading…",
@@ -273,6 +281,7 @@ const en: typeof ko = {
   held: (files: string) => `Couldn't read ${files} on GitHub, so it wasn't merged. Fix the JSON in the repo, then click Sync now.`,
   clockSkew: "Some received items were edited more than 10 minutes ahead of this PC's clock. Check the clocks on this PC and on Pickle's side.",
   unreachable: (e: string) => `Couldn't reach GitHub: ${e}`,
+  reauth: "Your GitHub login expired or was revoked. Connect again in Settings.",
   publicNow: "The connected repository is now public. Pushing is paused so your calendar is not exposed. Make it private again, then press Sync now.",
   publicRepo: "Can't connect to a public repository: anyone could read your calendar. Use a private repository.",
 
@@ -340,6 +349,11 @@ const en: typeof ko = {
   token: "GitHub token (PAT)", tokenSaved: ", saved", tokenPlaceholder: "Only to change it",
   tokenHint: "A fine-grained token for this one repository with Contents read and write is enough. It's stored in Windows Credential Manager and never shown again.",
   disconnect: "Disconnect", connect: "Save and connect",
+  githubLogin: "Connect with GitHub", manualToken: "Advanced: enter a token",
+  oauthHint: "Syncs with the private repository calforpickle-data in your account and creates it if missing. The repo permission GitHub asks for gives read and write access to all your repositories, not just this one. The token is stored only in Windows Credential Manager.",
+  deviceStep: "Sign in on the GitHub page and enter the code below. The app connects as soon as you approve.",
+  copyCode: "Copy code", openGithub: "Open GitHub", codeCopied: "Code copied.",
+  codeExpired: "The code expired. Connect again.", loginDenied: "The request was denied on GitHub.",
   badName: "owner and repo may only use letters, digits, . _ -",
   needToken: "Enter a GitHub token.",
   connectedMsg: "Saved. Fetching from GitHub now.",

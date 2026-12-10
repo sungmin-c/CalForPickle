@@ -29,9 +29,9 @@ A minimalist Windows desktop calendar that an AI agent can read and write. Your 
 ### Install and connect
 
 1. **Install.** Download `CalForPickle_<version>_x64-setup.exe` from [Releases](https://github.com/sungmin-c/CalForPickle/releases/latest) and run it. The installer is not code-signed, so Windows SmartScreen may say "Windows protected your PC": click **More info → Run anyway**.
-2. **Data repo.** Create an **empty private** repo for your data, e.g. `calforpickle-data`. The app refuses to connect to a public repo.
-3. **Token.** Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new): *Only select repositories* → that repo, *Repository permissions → Contents: Read and write*. Nothing else.
-4. **Connect the app.** Gear icon → owner, repo, token → Save. The token goes to Windows Credential Manager, never to a file. On first sync the app writes `AGENT_GUIDE.md` (schema, timezone, write procedure) and `upcoming.json` (next 14 days) to the repo.
+2. **Connect the app.** Gear icon → **Connect with GitHub** → copy the code, **Open GitHub**, enter it and approve. The app uses the private repo `calforpickle-data` in your account and creates it if missing; it refuses a public one. The token goes to Windows Credential Manager, never to a file. GitHub's `repo` permission covers all your repositories; for access limited to one repo, use step 3 instead.
+3. **Or a token (Advanced).** Create an **empty private** repo, then a [fine-grained token](https://github.com/settings/personal-access-tokens/new): *Only select repositories* → that repo, *Repository permissions → Contents: Read and write*. Gear icon → *Advanced: enter a token* → owner, repo, token → Save.
+4. **First sync.** On first sync the app writes `AGENT_GUIDE.md` (schema, timezone, write procedure) and `upcoming.json` (next 14 days) to the repo.
 5. **Connect Pickle.** Give Pickle access to **that repo only** (for a GitHub App: add the repo under its repository access). Then send it this, with your own owner and repo:
 
 ```text
@@ -76,7 +76,7 @@ The window is a WebView2 page, so most memory sits in the WebView2 child process
 - The app refuses to connect to a public repo, and re-checks that the repo is private.
 - The UI can only read and write the files the app syncs (`data/tasks.json`, `data/events/YYYY-MM.json`, `AGENT_GUIDE.md`, `upcoming.json`), so a compromised page cannot touch e.g. `.github/workflows/`.
 - Content-Security-Policy `default-src 'self'`; the webview has no network access of its own.
-- Use a fine-grained token limited to the one data repo (Contents: read and write).
+- "Connect with GitHub" grants the OAuth `repo` scope (all your repositories). For the narrowest access, use a fine-grained token limited to the one data repo (Contents: read and write) instead.
 - The installer is not code-signed (see Install). Report vulnerabilities privately via the repo's **Security** tab → **Report a vulnerability**, not as a public issue.
 
 ### Build

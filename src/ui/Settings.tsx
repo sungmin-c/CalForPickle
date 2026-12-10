@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { tr, type Lang } from "../i18n";
@@ -13,6 +14,8 @@ export function SettingsDialog(p: {
   unsynced: boolean;
   unpushed: number;
   onConnect: (s: Settings, token: string) => Promise<void>;
+  /** Waits for the device-flow approval started here, then connects. */
+  onGithubLogin: () => Promise<void>;
   onDisconnect: () => Promise<void>;
   onClearLocal: () => Promise<void>;
   onAutostart: (v: boolean) => void;
@@ -28,6 +31,9 @@ export function SettingsDialog(p: {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
+  const [device, setDevice] = useState<{ user_code: string; verification_uri: string } | null>(null);
+  const loginRef = useRef<HTMLButtonElement>(null);
+  const openRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const clearRef = useRef<HTMLButtonElement>(null);
   const firstRender = useRef(true);
@@ -36,6 +42,14 @@ export function SettingsDialog(p: {
     if (firstRender.current) return void (firstRender.current = false);
     (confirmClear ? cancelRef : clearRef).current?.focus();
   }, [confirmClear]);
+  const deviceShown = useRef(false);
+  useEffect(() => {
+    if (deviceShown.current === !!device) return; // not on open
+    deviceShown.current = !!device;
+    (device ? openRef : loginRef).current?.focus();
+  }, [!!device]);
+  // Closing the dialog mid-login stops the polling in Rust.
+  useEffect(() => () => void invoke("gh_device_cancel").catch(() => {}), []);
 
   const run = async (fn: () => Promise<void>, done: string) => {
     setBusy(true);
@@ -49,6 +63,27 @@ export function SettingsDialog(p: {
       setBusy(false);
     }
   };
+
+  const login = async () => {
+    setBusy(true);
+    setMsg("");
+    try {
+      setDevice(await invoke("gh_device_start"));
+      await p.onGithubLogin();
+      setMsg(tr.connectedMsg);
+    } catch (e) {
+      const known: Record<string, string> = {
+        cancelled: "", expired_token: tr.codeExpired, access_denied: tr.loginDenied, public_repo: tr.publicRepo,
+      };
+      setMsg(known[String(e)] ?? tr.failed(String(e)));
+    } finally {
+      setDevice(null);
+      setBusy(false);
+    }
+  };
+
+  const copyCode = (code: string) =>
+    navigator.clipboard.writeText(code).then(() => setMsg(tr.codeCopied), (e) => setMsg(tr.failed(String(e))));
 
   const connect = (ev: SubmitEvent) => {
     ev.preventDefault();
@@ -78,26 +113,19 @@ export function SettingsDialog(p: {
           {p.live ? tr.connected(`${p.settings.owner}/${p.settings.repo}`) : tr.localOnly}
           {!p.live && p.unpushed > 0 && tr.unpushedOnConnect(p.unpushed)}
         </p>
-        <form onSubmit={connect}>
-          <div class="row">
-            <div class="field">
-              <label for="set-owner">owner</label>
-              <input id="set-owner" value={owner} onInput={(e) => setOwner(e.currentTarget.value.trim())}
-                autocomplete="off" spellcheck={false} />
-            </div>
-            <div class="field">
-              <label for="set-repo">repo</label>
-              <input id="set-repo" value={repo} onInput={(e) => setRepo(e.currentTarget.value.trim())}
-                autocomplete="off" spellcheck={false} />
+        {device ? (
+          <div class="device" role="group" aria-labelledby="device-step">
+            <p id="device-step" class="note">{tr.deviceStep}</p>
+            <output class="device-code">{device.user_code}</output>
+            <p class="note">{device.verification_uri}</p>
+            <div class="actions">
+              <button type="button" onClick={() => void invoke("gh_device_cancel").then(() => setDevice(null))}>{tr.cancel}</button>
+              <button type="button" onClick={() => copyCode(device.user_code)}>{tr.copyCode}</button>
+              <button type="button" class="primary" ref={openRef}
+                onClick={() => invoke("gh_device_open").catch((e) => setMsg(tr.failed(String(e))))}>{tr.openGithub}</button>
             </div>
           </div>
-          <div class="field">
-            <label for="set-token">{tr.token}{p.hasToken && tr.tokenSaved}</label>
-            <input id="set-token" type="password" value={token} onInput={(e) => setToken(e.currentTarget.value)}
-              autocomplete="off" spellcheck={false} aria-describedby="set-token-hint"
-              placeholder={p.hasToken ? tr.tokenPlaceholder : ""} />
-            <p id="set-token-hint" class="note">{tr.tokenHint}</p>
-          </div>
+        ) : (
           <div class="actions">
             {p.hasToken && (
               <button type="button" disabled={busy}
@@ -105,9 +133,37 @@ export function SettingsDialog(p: {
                 {tr.disconnect}
               </button>
             )}
-            <button type="submit" class="primary" disabled={busy}>{tr.connect}</button>
+            <button type="button" class="primary" ref={loginRef} disabled={busy} onClick={login}>{tr.githubLogin}</button>
           </div>
-        </form>
+        )}
+        <p class="note">{tr.oauthHint}</p>
+        <details>
+          <summary>{tr.manualToken}</summary>
+          <form onSubmit={connect}>
+            <div class="row">
+              <div class="field">
+                <label for="set-owner">owner</label>
+                <input id="set-owner" value={owner} onInput={(e) => setOwner(e.currentTarget.value.trim())}
+                  autocomplete="off" spellcheck={false} />
+              </div>
+              <div class="field">
+                <label for="set-repo">repo</label>
+                <input id="set-repo" value={repo} onInput={(e) => setRepo(e.currentTarget.value.trim())}
+                  autocomplete="off" spellcheck={false} />
+              </div>
+            </div>
+            <div class="field">
+              <label for="set-token">{tr.token}{p.hasToken && tr.tokenSaved}</label>
+              <input id="set-token" type="password" value={token} onInput={(e) => setToken(e.currentTarget.value)}
+                autocomplete="off" spellcheck={false} aria-describedby="set-token-hint"
+                placeholder={p.hasToken ? tr.tokenPlaceholder : ""} />
+              <p id="set-token-hint" class="note">{tr.tokenHint}</p>
+            </div>
+            <div class="actions">
+              <button type="submit" class="primary" disabled={busy}>{tr.connect}</button>
+            </div>
+          </form>
+        </details>
       </section>
 
       <section aria-labelledby="set-win">

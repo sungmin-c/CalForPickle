@@ -44,6 +44,8 @@ export interface SyncStatus {
   clockSkew: boolean;
   /** The last pull found the repo public: pushes are paused until a pull finds it private again. */
   publicRepo: boolean;
+  /** GitHub rejected the stored token (401): only logging in again helps. */
+  auth: boolean;
   /** Files (month files, tasks.json) waiting to be pushed, not edits: ten edits in one month count once. */
   unpushed: number;
   error?: string;
@@ -328,7 +330,8 @@ export function createSync(opts: {
           : merged
             ? "merged"
             : "done";
-      return { state, held: [...held], clockSkew, publicRepo, unpushed: st.dirty.length, error };
+      const auth = offline && !!error?.startsWith("GitHub 401");
+      return { state, auth, held: [...held], clockSkew, publicRepo, unpushed: st.dirty.length, error };
     },
     /** Create, edit or soft-delete (deleted: true) an event. Memory updates now; push follows the debounce. */
     saveEvent(e: Event) {

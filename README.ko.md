@@ -29,9 +29,9 @@ AI 에이전트가 읽고 쓸 수 있는 Windows용 미니멀 데스크탑 캘�
 ### 설치와 연결
 
 1. **설치.** [Releases](https://github.com/sungmin-c/CalForPickle/releases/latest)에서 `CalForPickle_<버전>_x64-setup.exe`를 받아 실행한다. 코드 서명이 없는 설치본이라 "Windows의 PC 보호" 창이 뜰 수 있다: **추가 정보 → 실행**을 누른다.
-2. **데이터 저장소.** 데이터용 **빈 private** 저장소를 만든다(예: `calforpickle-data`). public 저장소에는 앱이 연결을 거부한다.
-3. **토큰.** [fine-grained 토큰](https://github.com/settings/personal-access-tokens/new)을 만든다: *Only select repositories* → 그 저장소, *Repository permissions → Contents: Read and write*. 그 밖의 권한은 주지 않는다.
-4. **앱 연결.** 톱니바퀴 → owner, repo, 토큰 → 저장. 토큰은 Windows 자격 증명 관리자에만 저장되고 파일에는 남지 않는다. 첫 동기화 때 앱이 저장소에 `AGENT_GUIDE.md`(스키마, 시간대, 쓰기 절차)와 `upcoming.json`(앞으로 14일 요약)을 만든다.
+2. **앱 연결.** 톱니바퀴 → **GitHub로 연결** → 코드를 복사하고 **GitHub 열기**, 코드 입력 후 승인. 앱은 내 계정의 private 저장소 `calforpickle-data`를 쓰고, 없으면 만든다. public 저장소에는 연결을 거부한다. 토큰은 Windows 자격 증명 관리자에만 저장되고 파일에는 남지 않는다. GitHub의 `repo` 권한은 내 모든 저장소에 미치므로, 저장소 하나로 제한하려면 3번을 쓴다.
+3. **또는 토큰(고급).** **빈 private** 저장소를 만들고 [fine-grained 토큰](https://github.com/settings/personal-access-tokens/new)을 만든다: *Only select repositories* → 그 저장소, *Repository permissions → Contents: Read and write*. 톱니바퀴 → *고급: 토큰 직접 입력* → owner, repo, 토큰 → 저장.
+4. **첫 동기화.** 첫 동기화 때 앱이 저장소에 `AGENT_GUIDE.md`(스키마, 시간대, 쓰기 절차)와 `upcoming.json`(앞으로 14일 요약)을 만든다.
 5. **Pickle 연결.** Pickle에는 **그 저장소 하나만** 접근을 허용한다(GitHub App이면 저장소 접근 목록에 추가). 그다음 owner와 repo를 바꿔 이렇게 보낸다:
 
 ```text
@@ -76,7 +76,7 @@ Windows 11, v0.1.1, 대기 상태, 2026-11-25 측정.
 - public 저장소에는 연결을 거부하고, private인지 주기적으로 다시 확인한다.
 - UI는 앱이 동기화하는 파일(`data/tasks.json`, `data/events/YYYY-MM.json`, `AGENT_GUIDE.md`, `upcoming.json`)만 읽고 쓸 수 있어서, 화면이 뚫려도 `.github/workflows/` 같은 곳은 건드릴 수 없다.
 - Content-Security-Policy `default-src 'self'`: 웹뷰가 직접 네트워크에 나가지 못한다.
-- 토큰은 데이터 저장소 하나로 제한한 fine-grained 토큰(Contents: 읽기·쓰기)을 쓴다.
+- "GitHub로 연결"은 OAuth `repo` 권한(내 모든 저장소)을 받는다. 권한을 가장 좁히려면 데이터 저장소 하나로 제한한 fine-grained 토큰(Contents: 읽기·쓰기)을 쓴다.
 - 설치본은 코드 서명이 없다(설치 항목 참고). 취약점은 공개 issue 대신 저장소의 **Security** 탭 → **Report a vulnerability**로 비공개 제보해 달라.
 
 ### 빌드

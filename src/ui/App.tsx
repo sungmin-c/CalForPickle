@@ -5,7 +5,8 @@ import { availableMonitors, getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { setLang, tr, type Lang } from "../i18n";
 import type { Event, Task } from "../model";
-import { createSync, tauriLocal, tauriRemote, type Remote, type SyncState } from "../sync";
+import { AGENT_GUIDE, GUIDE_PATH } from "../agentGuide";
+import { createSync, TASKS_PATH, tauriLocal, tauriRemote, type Remote, type SyncState } from "../sync";
 import { Calendar, calendarTitle, shift, type View } from "./Calendar";
 import { routineList } from "../recur";
 import { today } from "./dates";
@@ -304,7 +305,7 @@ export function App() {
 
   const { sync, live } = engine;
   const status = sync.status();
-  const [stLabel, stHint] = tr.states[status.state];
+  const [stLabel, stHint] = tr.states[status.auth ? "auth" : status.state];
   const StIcon = ICON[status.state];
   const title = calendarTitle(view, sel);
   const now = today();
@@ -386,7 +387,7 @@ export function App() {
           </p>
         </div>
       )}
-      <Notices live={live} state={status.state} held={status.held} clockSkew={status.clockSkew} publicRepo={status.publicRepo} error={status.error}
+      <Notices live={live} state={status.state} held={status.held} clockSkew={status.clockSkew} publicRepo={status.publicRepo} auth={status.auth} error={status.error}
         extra={[...(offScreen ? [tr.offScreen] : []), ...(pinned ? [] : [tr.moveMode])]} />
 
       {/* Unpinned is for moving and resizing only: the calendar and tasks take no input. */}
@@ -419,6 +420,18 @@ export function App() {
             await saveSettings(s);
             await reconnect(s);
           }}
+          onGithubLogin={async () => {
+            const c = await invoke<{ owner: string; repo: string; created: boolean }>("gh_device_finish");
+            if (c.created) {
+              // A new repo starts with the files the sync and Pickle expect, so it is usable before the first push.
+              const r = tauriRemote(c.owner, c.repo);
+              await r.put(TASKS_PATH, "[]\n", undefined);
+              await r.put(GUIDE_PATH, AGENT_GUIDE, undefined);
+            }
+            const s = { ...settings, owner: c.owner, repo: c.repo };
+            await saveSettings(s);
+            await reconnect(s);
+          }}
           onDisconnect={() => reconnect(settings, () => invoke("secret_delete"))}
           onClearLocal={() => reconnect(settings, () => invoke("local_clear"))}
           onAutostart={async (v) => {
@@ -437,12 +450,12 @@ export function App() {
   );
 }
 
-function Notices(p: { live: boolean; state: SyncState; held: string[]; clockSkew: boolean; publicRepo: boolean; error?: string; extra: string[] }) {
+function Notices(p: { live: boolean; state: SyncState; held: string[]; clockSkew: boolean; publicRepo: boolean; auth: boolean; error?: string; extra: string[] }) {
   const lines: string[] = [...p.extra];
   if (p.held.length) lines.push(tr.held(p.held.join(", ")));
   if (p.clockSkew) lines.push(tr.clockSkew);
   if (p.publicRepo) lines.push(tr.publicNow);
-  if (p.live && p.state === "offline" && p.error) lines.push(tr.unreachable(p.error));
+  if (p.live && p.state === "offline" && p.error) lines.push(p.auth ? tr.reauth : tr.unreachable(p.error));
   if (!lines.length) return null;
   return (
     <div class="notices" role="alert">

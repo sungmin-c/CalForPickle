@@ -216,6 +216,23 @@ describe("private re-check on pull (handoff §2-5)", () => {
   });
 });
 
+describe("rejected token", () => {
+  const status = async (error: string) => {
+    const r = fakeRemote({});
+    r.remote.list = () => Promise.reject(error); // invoke() rejects with the Rust error string
+    const sync = createSync({ remote: r.remote, local: memLocal() });
+    await sync.load();
+    await sync.syncNow();
+    return sync.status();
+  };
+
+  it("401 asks to reconnect, other failures do not", async () => {
+    expect((await status("GitHub 401 Unauthorized: Bad credentials")).auth).toBe(true);
+    expect((await status("GitHub 403 Forbidden: rate limit")).auth).toBe(false);
+    expect((await status("error sending request")).auth).toBe(false);
+  });
+});
+
 describe("upcoming.json duplicate PUT (handoff §2-8)", () => {
   const run = async (times: string[]) => {
     const r = fakeRemote({ "data/tasks.json": "[]\n" });

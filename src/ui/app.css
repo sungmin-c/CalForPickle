@@ -290,6 +290,9 @@ dialog form { display: grid; gap: 12px; }
 .error { color: var(--accent); font-weight: 500; }
 .note { color: var(--muted); font-size: 13px; }
 .confirm { display: grid; gap: 8px; }
+.device { display: grid; gap: 8px; }
+/* Monospace keeps look-alike characters apart while the code is typed into GitHub. */
+.device-code { font: 600 28px/1.2 Consolas, ui-monospace, monospace; letter-spacing: 0.08em; user-select: all; }
 /* Recurring routines under the new-routine form: one row per series, pressing it opens that series' editor. */
 dialog section.routines { margin: 16px 0 0; padding: 16px 0 0; border-bottom: 0; border-top: 1px solid var(--line); }
 .routines ul { display: grid; gap: 2px; }

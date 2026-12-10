@@ -3,6 +3,7 @@ mod desktop;
 mod editor;
 mod files;
 mod github;
+mod oauth;
 mod secret;
 
 use std::time::Duration;
@@ -102,6 +103,10 @@ pub fn run() {
             github::gh_private,
             github::gh_list,
             github::gh_put,
+            oauth::gh_device_start,
+            oauth::gh_device_open,
+            oauth::gh_device_cancel,
+            oauth::gh_device_finish,
             files::local_read,
             files::local_write,
             files::local_list,

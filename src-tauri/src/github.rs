@@ -1,4 +1,4 @@
-//! GitHub Contents API. The PAT is read from Credential Manager here and nowhere else; it is never logged.
+//! GitHub Contents API. The stored token is read from Credential Manager here and nowhere else; it is never logged.
 
 use crate::{files::check_path, secret};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -10,7 +10,7 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 // Without a timeout a half-open connection (hotel Wi-Fi, proxy) never returns and the sync queue stalls behind it.
-static CLIENT: LazyLock<Client> = LazyLock::new(|| {
+pub(crate) static CLIENT: LazyLock<Client> = LazyLock::new(|| {
     Client::builder()
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(30))
@@ -121,6 +121,37 @@ pub async fn gh_private(owner: String, repo: String, token: Option<String>) -> R
     };
     let r: RepoIn = json_or_err(res).await?;
     Ok(r.private)
+}
+
+#[derive(Deserialize)]
+struct UserIn {
+    login: String,
+}
+
+#[derive(Serialize)]
+pub struct Connected {
+    owner: String,
+    repo: String,
+    /// Just made: the caller commits the initial files.
+    created: bool,
+}
+
+/// Finds `{login}/{name}` for a fresh OAuth token, creating it private when missing. A public one is refused.
+pub async fn ensure_repo(token: &str, name: &str) -> Result<Connected, String> {
+    let get = |u: String| send_with(CLIENT.get(u), JSON_ACCEPT, token);
+    let user: UserIn = json_or_err(get("https://api.github.com/user".into()).await?).await?;
+    let res = get(repo_url(&user.login, name)?).await?;
+    let created = res.status() == StatusCode::NOT_FOUND;
+    let repo: RepoIn = if created {
+        let body = json!({ "name": name, "private": true, "description": "CalForPickle calendar data" });
+        json_or_err(send_with(CLIENT.post("https://api.github.com/user/repos").json(&body), JSON_ACCEPT, token).await?).await?
+    } else {
+        json_or_err(res).await?
+    };
+    if !repo.private {
+        return Err("public_repo".into());
+    }
+    Ok(Connected { owner: user.login, repo: name.into(), created })
 }
 
 /// Decodes the Contents API response; over-1MB files (encoding "none", empty content) come from `raw` instead.
