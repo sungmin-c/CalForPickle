@@ -45,6 +45,7 @@ unsafe extern "system" {
     fn UnhookWindowsHookEx(h: H) -> i32;
     fn CallNextHookEx(h: H, code: i32, w: usize, l: isize) -> isize;
     fn WindowFromPoint(p: Point) -> H;
+    fn IsChild(parent: H, h: H) -> i32;
     fn GetClassNameW(h: H, buf: *mut u16, n: i32) -> i32;
     fn SetFocus(h: H) -> H;
     fn GetForegroundWindow() -> H;
@@ -326,6 +327,28 @@ unsafe fn desktop_active() -> bool {
     matches!(class_of(GetForegroundWindow()).as_str(), "Progman" | "WorkerW")
 }
 
+/// Over our window explorer doesn't make the desktop the active window (measured: Chrome stayed in front
+/// for 1.5 s after a double-click), so typed keys went to that app. Do it here, then focus the page.
+unsafe fn take_focus(h: H) {
+    if !desktop_active() {
+        SetForegroundWindow(FindWindowW(wide("Progman").as_ptr(), null()));
+    }
+    SetFocus(h); // wry hands focus on to WebView2; works because a child shares explorer's input queue
+}
+
+/// Raised for a dialog or an edit, a click goes straight to the page, not through take_click, and activates
+/// nothing: typing, copy and paste stayed with the last app.
+unsafe fn focus_raised(x: i32, y: i32) {
+    let Ok(s) = ST.try_lock() else { return };
+    let (pinned, h) = (s.pinned, s.hwnd);
+    drop(s);
+    if !pinned || desktop_active() || IsChild(h, WindowFromPoint(Point { x, y })) == 0 {
+        return;
+    }
+    let Some(app) = APP.get() else { return };
+    let _ = app.run_on_main_thread(move || unsafe { take_focus(h) });
+}
+
 /// Hands a press or release to the page (window-relative physical pixels). Keyboard focus moves on the release,
 /// after explorer has handled a press it was allowed to see.
 fn send(h: H, down: bool, x: i32, y: i32, dbl: bool) {
@@ -333,14 +356,7 @@ fn send(h: H, down: bool, x: i32, y: i32, dbl: bool) {
     let a = app.clone();
     let _ = app.run_on_main_thread(move || {
         if !down {
-            unsafe {
-                // Over our window explorer doesn't make the desktop the active window (measured: Chrome stayed in front
-                // for 1.5 s after a double-click), so typed keys went to that app. Do it here, then focus the page.
-                if !desktop_active() {
-                    SetForegroundWindow(FindWindowW(wide("Progman").as_ptr(), null()));
-                }
-                SetFocus(h) // wry hands focus on to WebView2; works because a child shares explorer's input queue
-            };
+            unsafe { take_focus(h) };
         }
         let _ = a.emit("desktop-mouse", (if down { "down" } else { "up" }, x, y, dbl));
     });
@@ -395,8 +411,10 @@ unsafe extern "system" fn on_mouse(code: i32, w: usize, l: isize) -> isize {
     // WM_LBUTTONDOWN / WM_LBUTTONUP
     if code >= 0 && (w == 0x201 || w == 0x202) {
         let m = &*(l as *const MouseLL);
-        if take_click(w == 0x201, m.pt.x, m.pt.y, m.time) == Some(true) {
-            return 1;
+        match take_click(w == 0x201, m.pt.x, m.pt.y, m.time) {
+            Some(true) => return 1,
+            None if w == 0x202 => focus_raised(m.pt.x, m.pt.y),
+            _ => {}
         }
     }
     // WM_MOUSEWHEEL: the delta is the high word of mouseData

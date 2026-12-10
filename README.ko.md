@@ -29,7 +29,7 @@ AI 에이전트가 읽고 쓸 수 있는 Windows용 미니멀 데스크탑 캘�
 ### 설치와 연결
 
 1. **설치.** [Releases](https://github.com/sungmin-c/CalForPickle/releases/latest)에서 `CalForPickle_<버전>_x64-setup.exe`를 받아 실행한다. 코드 서명이 없는 설치본이라 "Windows의 PC 보호" 창이 뜰 수 있다: **추가 정보 → 실행**을 누른다.
-2. **앱 연결.** 톱니바퀴 → **GitHub로 연결** → 코드를 복사하고 **GitHub 열기**, 코드 입력 후 승인. 앱은 내 계정의 private 저장소 `calforpickle-data`를 쓰고, 없으면 만든다. public 저장소에는 연결을 거부한다. 이 버튼은 아직 v0.1.2 설치본에 없다. 다음 release 전까지는 3번을 쓰거나(톱니바퀴에 토큰 입력칸이 바로 있다) 직접 빌드한다. 토큰은 Windows 자격 증명 관리자에만 저장되고 파일에는 남지 않는다. GitHub의 `repo` 권한은 내 모든 저장소에 미치므로, 저장소 하나로 제한하려면 3번을 쓴다.
+2. **앱 연결.** 톱니바퀴 → **GitHub로 연결** → 코드를 복사하고 **GitHub 열기**, 코드 입력 후 승인. 앱은 내 계정의 private 저장소 `calforpickle-data`를 쓰고, 없으면 만든다. public 저장소에는 연결을 거부한다. 토큰은 Windows 자격 증명 관리자에만 저장되고 파일에는 남지 않는다. GitHub의 `repo` 권한은 내 모든 저장소에 미치므로, 저장소 하나로 제한하려면 3번을 쓴다.
 3. **또는 토큰(고급).** **빈 private** 저장소를 만들고 [fine-grained 토큰](https://github.com/settings/personal-access-tokens/new)을 만든다: *Only select repositories* → 그 저장소, *Repository permissions → Contents: Read and write*. 톱니바퀴 → *고급: 토큰 직접 입력* → owner, repo, 토큰 → **저장하고 연결**. 저장된 토큰을 GitHub가 나중에 거부하면 앱에 **다시 연결**이 표시되고, 다시 연결할 때까지 변경은 이 PC에 남는다.
 4. **첫 동기화.** 첫 동기화 때 앱이 저장소에 `AGENT_GUIDE.md`(스키마, 시간대, 쓰기 절차)와 `upcoming.json`(앞으로 14일 요약)을 만든다.
 5. **Pickle 연결.** Pickle에는 **그 저장소 하나만** 접근을 허용한다(GitHub App이면 저장소 접근 목록에 추가). 그다음 owner와 repo를 바꿔 이렇게 보낸다:
