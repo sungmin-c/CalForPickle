@@ -44,8 +44,24 @@ fn allowed_file(p: &str) -> Result<&str, String> {
     if ok { Ok(p) } else { Err(format!("invalid path: {p}")) }
 }
 
+/// diary/YYYY/MM-DD.md (AGENT_GUIDE.md section 8) can be read, never written: gh_put stays on allowed_file.
+fn readable_file(p: &str) -> Result<&str, String> {
+    let two = |s: &str, max: u8| s.len() == 2 && s.bytes().all(|c| c.is_ascii_digit()) && matches!(s.parse::<u8>(), Ok(n) if n >= 1 && n <= max);
+    let diary = p
+        .strip_prefix("diary/")
+        .and_then(|f| f.strip_suffix(".md"))
+        .and_then(|f| f.split_once('/'))
+        .is_some_and(|(y, day)| is_year(y) && day.split_once('-').is_some_and(|(m, d)| two(m, 12) && two(d, 31)));
+    if diary { Ok(p) } else { allowed_file(p) }
+}
+
+fn is_year(y: &str) -> bool {
+    y.len() == 4 && y.bytes().all(|c| c.is_ascii_digit())
+}
+
 fn allowed_dir(p: &str) -> Result<&str, String> {
-    if matches!(p, "data" | "data/events") { Ok(p) } else { Err(format!("invalid path: {p}")) }
+    let ok = matches!(p, "data" | "data/events" | "diary") || p.strip_prefix("diary/").is_some_and(is_year);
+    if ok { Ok(p) } else { Err(format!("invalid path: {p}")) }
 }
 
 const JSON_ACCEPT: &str = "application/vnd.github+json";
@@ -173,7 +189,7 @@ where
 /// None on 404 (file or repo content absent).
 #[tauri::command]
 pub async fn gh_get(owner: String, repo: String, path: String) -> Result<Option<FileOut>, String> {
-    let u = url(&owner, &repo, allowed_file(&path)?)?;
+    let u = url(&owner, &repo, readable_file(&path)?)?;
     let res = send(CLIENT.get(&u)).await?;
     if res.status() == StatusCode::NOT_FOUND {
         return Ok(None);
@@ -203,7 +219,7 @@ pub struct EntryOut {
     sha: String,
 }
 
-/// Files directly under a directory with their blob sha; [] on 404.
+/// Files directly under a directory with their blob sha (for "diary" also its year folders); [] on 404.
 #[tauri::command]
 pub async fn gh_list(owner: String, repo: String, path: String) -> Result<Vec<EntryOut>, String> {
     let res = send(CLIENT.get(url(&owner, &repo, allowed_dir(&path)?)?)).await?;
@@ -213,7 +229,7 @@ pub async fn gh_list(owner: String, repo: String, path: String) -> Result<Vec<En
     let entries: Vec<EntryIn> = json_or_err(res).await?;
     Ok(entries
         .into_iter()
-        .filter(|e| e.kind == "file")
+        .filter(|e| e.kind == "file" || (path == "diary" && e.kind == "dir"))
         .map(|e| EntryOut { path: e.path, sha: e.sha })
         .collect())
 }
@@ -306,6 +322,28 @@ mod tests {
         for p in ["", ".", ".github", ".github/workflows", "data/", "data/events/2026-11.json", "data/x", "upcoming.json"] {
             assert!(allowed_dir(p).is_err(), "{p}");
         }
+    }
+
+    #[test]
+    fn diary_is_read_only() {
+        let day = "diary/2026/12-11.md";
+        assert_eq!(readable_file(day), Ok(day));
+        assert_eq!(readable_file("data/tasks.json"), Ok("data/tasks.json"));
+        assert!(allowed_file(day).is_err()); // gh_put goes through this one
+        for p in ["diary/2026/13-01.md", "diary/2026/12-32.md", "diary/2026/12-00.md", "diary/2026/1-1.md", "diary/26/12-11.md",
+            "diary/2026/12-11.txt", "diary/2026/x/12-11.md", "diary/12-11.md", "diary/2026", "README.md", ".github/workflows/x.yml"]
+        {
+            assert!(readable_file(p).is_err(), "{p}");
+        }
+        for p in ["diary", "diary/2026"] {
+            assert_eq!(allowed_dir(p), Ok(p), "{p}");
+        }
+        for p in ["diary/", "diary/26", "diary/2026/12", "diary/2026/", "diaryx"] {
+            assert!(allowed_dir(p).is_err(), "{p}");
+        }
+        use tauri::async_runtime::block_on;
+        let put = block_on(gh_put("me".into(), "r".into(), day.into(), "x".into(), None));
+        assert!(put.err().unwrap().starts_with("invalid path"));
     }
 
     #[test]

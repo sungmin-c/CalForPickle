@@ -8,17 +8,34 @@ mod secret;
 
 use std::time::Duration;
 use tauri::{
-    AppHandle, Emitter, Manager, RunEvent, State, WindowEvent, Wry,
+    AppHandle, Emitter, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry,
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 
-fn show_main(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window("main") {
+fn show_window(app: &AppHandle, label: &str) {
+    if let Some(w) = app.get_webview_window(label) {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
     }
+}
+
+/// The diary reader: an ordinary window above the desktop icons, built on demand and destroyed on close,
+/// so every open reads fresh. async: building a window inside a sync command deadlocks on Windows.
+#[tauri::command]
+async fn diary_show(app: AppHandle, title: String) -> Result<(), String> {
+    if app.get_webview_window("diary").is_none() {
+        WebviewWindowBuilder::new(&app, "diary", WebviewUrl::App("index.html?diary".into()))
+            .title(title)
+            .inner_size(900.0, 640.0)
+            .min_inner_size(480.0, 360.0)
+            .center()
+            .build()
+            .map_err(|e| e.to_string())?;
+    }
+    show_window(&app, "diary");
+    Ok(())
 }
 
 /// The webview pushes pending edits (up to 10 s) and then calls app_exit.
@@ -52,7 +69,7 @@ fn app_exit(app: AppHandle) {
 pub fn run() {
     tauri::Builder::default()
         // Must be first: a second launch exits here and brings the running window forward instead.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| show_main(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| show_window(app, "main")))
         .setup(|app| {
             let show = MenuItem::with_id(app, "show", "열기", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "종료", true, None::<&str>)?;
@@ -61,13 +78,13 @@ pub fn run() {
                 .menu(&Menu::with_items(app, &[&show, &quit])?)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, e| match e.id.as_ref() {
-                    "show" => show_main(app),
+                    "show" => show_window(app, "main"),
                     "quit" => request_quit(app),
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, e| {
                     if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
-                        show_main(tray.app_handle());
+                        show_window(tray.app_handle(), "main");
                     }
                 });
             if let Some(icon) = app.default_window_icon() {
@@ -78,9 +95,9 @@ pub fn run() {
             desktop::start(app.handle().clone());
             Ok(())
         })
-        // Closing the window keeps the app in the tray; quitting goes through the tray menu so edits get flushed.
+        // Closing the window keeps the app in the tray (the diary window just closes); quitting goes through the tray menu so edits get flushed.
         .on_window_event(|w, e| match e {
-            WindowEvent::CloseRequested { api, .. } => {
+            WindowEvent::CloseRequested { api, .. } if w.label() != "diary" => {
                 api.prevent_close();
                 let _ = w.hide();
             }
@@ -88,6 +105,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             app_exit,
+            diary_show,
             set_tray_labels,
             autostart::autostart_enabled,
             autostart::autostart_set,

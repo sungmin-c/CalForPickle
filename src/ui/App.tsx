@@ -11,7 +11,7 @@ import { Calendar, calendarTitle, shift, type View } from "./Calendar";
 import { routineList } from "../recur";
 import { today } from "./dates";
 import { EventDialog, newEvent, TaskDialog } from "./Dialogs";
-import { Check, Clock, Close, Merge, Next, Offline, Prev, Gear, Menu, Pin, Warn } from "./icons";
+import { Book, Check, Clock, Close, Merge, Next, Offline, Prev, Gear, Menu, Pin, Warn } from "./icons";
 import { fitsOnScreen, insideOneScreen, layoutKey, normalizeSettings, placementFor, type Rect, type Settings } from "./prefs";
 import { SettingsDialog } from "./Settings";
 import { TaskPanel } from "./Tasks";
@@ -379,6 +379,8 @@ export function App() {
             await applyPin(!pinned);
             await remember({ alwaysBottom: !pinned, ...(g && { window: g }) });
           }}><Pin /></button>
+        <button type="button" class="icon" aria-label={tr.diary} title={tr.diary}
+          onClick={() => void invoke("diary_show", { title: tr.diary }).catch(console.error)}><Book /></button>
         <button type="button" class="icon" aria-label={tr.settings} onClick={() => setShowSettings(true)}><Gear /></button>
         <button type="button" class="icon" aria-label={tr.close} title={tr.close}
           onClick={() => void getCurrentWindow().hide()}><Close /></button>
