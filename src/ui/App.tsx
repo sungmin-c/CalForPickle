@@ -5,7 +5,7 @@ import { availableMonitors, getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { setLang, tr, type Lang } from "../i18n";
 import type { Event, Task } from "../model";
-import { AGENT_GUIDE, GUIDE_PATH } from "../agentGuide";
+import { agentGuide, DEFAULT_DIARY_WRITER, GUIDE_PATH } from "../agentGuide";
 import { createSync, TASKS_PATH, tauriLocal, tauriRemote, type Remote, type SyncState } from "../sync";
 import { Calendar, calendarTitle, shift, type View } from "./Calendar";
 import { routineList } from "../recur";
@@ -29,10 +29,12 @@ const notConnected = () => Promise.reject(new Error("GitHub 연결 안 됨"));
 // Without a connection the engine still saves locally and keeps files dirty for the first real push.
 const noRemote: Remote = { get: notConnected, list: notConnected, put: notConnected };
 
-async function boot(s: Settings, onChange: () => void): Promise<Engine> {
+const guideFor = (s: Settings) => agentGuide({ diaryWriter: s.diaryWriter ?? DEFAULT_DIARY_WRITER, lang: s.lang });
+
+async function boot(s: Settings, onChange: () => void, guide: () => string): Promise<Engine> {
   const hasToken = await invoke<boolean>("secret_exists").catch(() => false);
   const live = !!(s.owner && s.repo && hasToken);
-  const sync = createSync({ remote: live ? tauriRemote(s.owner!, s.repo!) : noRemote, local: tauriLocal, onChange });
+  const sync = createSync({ remote: live ? tauriRemote(s.owner!, s.repo!) : noRemote, local: tauriLocal, onChange, guide });
   await sync.load();
   return { sync, live, hasToken, stop: live ? sync.start() : () => {} };
 }
@@ -135,7 +137,7 @@ export function App() {
       cur.stop();
     }
     await between?.();
-    const next = await boot(s, bump);
+    const next = await boot(s, bump, () => guideFor(prefs.current));
     ref.current = next;
     setEngine(next);
   }
@@ -432,7 +434,7 @@ export function App() {
               // A new repo starts with the files the sync and Pickle expect, so it is usable before the first push.
               const r = tauriRemote(c.owner, c.repo);
               await r.put(TASKS_PATH, "[]\n", undefined);
-              await r.put(GUIDE_PATH, AGENT_GUIDE, undefined);
+              await r.put(GUIDE_PATH, guideFor(prefs.current), undefined);
             }
             const s = { ...settings, owner: c.owner, repo: c.repo };
             await saveSettings(s);
@@ -445,6 +447,10 @@ export function App() {
             await saveSettings({ autostart: v });
           }}
           onCellPopover={(v) => void saveSettings({ cellPopover: v })}
+          onDiaryWriter={async (w) => {
+            await saveSettings({ diaryWriter: w });
+            if (live) await syncNow(); // the guide in the repo names the writer: agents see the change right away
+          }}
           onLang={(l) => {
             applyLang(l);
             void saveSettings({ lang: l });

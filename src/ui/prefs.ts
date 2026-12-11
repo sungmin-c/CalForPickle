@@ -22,6 +22,8 @@ export interface Settings {
   introSeen?: boolean;
   /** Double-clicking a day opens its memo in a small popover over the cell instead of a dialog. */
   cellPopover?: boolean;
+  /** The agent that writes the daily diary (AGENT_GUIDE.md §8). Missing: DEFAULT_DIARY_WRITER. */
+  diaryWriter?: string;
   /** The memo panel was left open. */
   memoOpen?: boolean;
   /** Outer position and inner size in physical pixels. */
@@ -72,6 +74,7 @@ export function normalizeSettings(raw: string | null): Settings {
   if (o.introSeen === true) s.introSeen = true;
   if (o.memoOpen === true) s.memoOpen = true;
   if (o.cellPopover === true) s.cellPopover = true;
+  if (typeof o.diaryWriter === "string" && isWriterName(o.diaryWriter)) s.diaryWriter = o.diaryWriter;
   if (typeof o.owner === "string") s.owner = o.owner;
   if (typeof o.repo === "string") s.repo = o.repo;
   const w = rect(o.window);
@@ -85,6 +88,9 @@ export function normalizeSettings(raw: string | null): Settings {
   }
   return s;
 }
+
+/** Goes verbatim into AGENT_GUIDE.md, so one plain line: letters, digits, space, . _ - (max 40). */
+export const isWriterName = (v: string) => /^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,39}$/u.test(v) && v === v.trim();
 
 function rect(w: unknown): Rect | undefined {
   if (isObj(w) && isInt(w.x) && isInt(w.y) && isInt(w.width) && isInt(w.height) && w.width > 0 && w.height > 0)

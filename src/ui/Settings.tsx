@@ -3,7 +3,8 @@ import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { tr, type Lang } from "../i18n";
 import { Modal } from "./Dialogs";
-import { MIN_OPACITY, type Settings } from "./prefs";
+import { DEFAULT_DIARY_WRITER } from "../agentGuide";
+import { isWriterName, MIN_OPACITY, type Settings } from "./prefs";
 
 const NAME = /^[A-Za-z0-9._-]+$/; // same rule as the Rust side
 
@@ -21,6 +22,7 @@ export function SettingsDialog(p: {
   onAutostart: (v: boolean) => void;
   onLang: (l: Lang) => void;
   onCellPopover: (v: boolean) => void;
+  onDiaryWriter: (name: string) => Promise<void>;
   /** `save` is false while dragging (preview only) and true when the value is committed. */
   onOpacity: (v: number, save: boolean) => void;
   onClose: () => void;
@@ -31,6 +33,14 @@ export function SettingsDialog(p: {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
+  const writer = p.settings.diaryWriter ?? DEFAULT_DIARY_WRITER;
+  const PRESETS = [DEFAULT_DIARY_WRITER, "Muse"];
+  const [otherWriter, setOtherWriter] = useState(PRESETS.includes(writer) ? null : writer); // null: a preset is chosen
+  const pickWriter = (name: string) => {
+    if (!isWriterName(name)) return setMsg(tr.badWriter);
+    setMsg("");
+    void p.onDiaryWriter(name).catch((e) => setMsg(tr.failed(String(e))));
+  };
   const [device, setDevice] = useState<{ user_code: string; verification_uri: string } | null>(null);
   const loginRef = useRef<HTMLButtonElement>(null);
   const openRef = useRef<HTMLButtonElement>(null);
@@ -164,6 +174,44 @@ export function SettingsDialog(p: {
             </div>
           </form>
         </details>
+      </section>
+
+      <section aria-labelledby="set-agent">
+        <h3 id="set-agent">{tr.agents}</h3>
+        <span id="set-writer" class="legend">{tr.diaryWriter}</span>
+        <div class="seg" role="group" aria-labelledby="set-writer" aria-describedby="set-writer-hint">
+          {PRESETS.map((n) => (
+            <button key={n} type="button" aria-pressed={otherWriter === null && writer === n}
+              onClick={() => (setOtherWriter(null), pickWriter(n))}>{n}</button>
+          ))}
+          <button type="button" aria-pressed={otherWriter !== null} onClick={() => setOtherWriter(otherWriter ?? "")}>
+            {tr.diaryWriterOther}
+          </button>
+        </div>
+        {otherWriter !== null && (
+          <div class="field">
+            <label for="set-writer-name">{tr.diaryWriter}</label>
+            <input id="set-writer-name" value={otherWriter} maxLength={40} autocomplete="off" spellcheck={false}
+              onInput={(e) => setOtherWriter(e.currentTarget.value)}
+              onChange={(e) => pickWriter(e.currentTarget.value.trim())} />
+          </div>
+        )}
+        <p id="set-writer-hint" class="note">{tr.diaryWriterHint}</p>
+        <div class="field">
+          <label for="set-prompt">{tr.setupPrompt}</label>
+          {p.live ? (
+            <Fragment>
+              <textarea id="set-prompt" readOnly rows={5} aria-describedby="set-prompt-hint"
+                value={tr.agentPrompt(`${p.settings.owner}/${p.settings.repo}`)} />
+              <p id="set-prompt-hint" class="note">{tr.setupPromptHint}</p>
+              <div class="actions">
+                <button type="button" onClick={() => navigator.clipboard
+                  .writeText(tr.agentPrompt(`${p.settings.owner}/${p.settings.repo}`))
+                  .then(() => setMsg(tr.promptCopied), (e) => setMsg(tr.failed(String(e))))}>{tr.copyPrompt}</button>
+              </div>
+            </Fragment>
+          ) : <p class="note">{tr.setupNeedsRepo}</p>}
+        </div>
       </section>
 
       <section aria-labelledby="set-win">

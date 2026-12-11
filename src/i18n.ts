@@ -184,6 +184,17 @@ const ko = {
   opacity: (v: number) => `배경 불투명도 ${v}%`,
   cellMemo: "칸 메모 수정 방식", cellMemoDialog: "대화상자", cellMemoPopover: "칸 위 팝오버",
   cellMemoHint: "대화상자는 가운데에 떠서 아이콘 위에 보입니다. 팝오버는 해당 날짜 칸 위에서 바로 고치지만 바탕화면 아이콘 뒤에 놓일 수 있습니다.",
+  agents: "AI agent", diaryWriter: "일기 담당 agent", diaryWriterOther: "직접 입력",
+  diaryWriterHint: "매일 밤 이 agent만 일기를 씁니다. 저장소의 AGENT_GUIDE.md에 적혀서 다른 agent도 알게 됩니다.",
+  badWriter: "이름에는 글자, 숫자, 공백, . _ - 만 40자까지 쓸 수 있습니다.",
+  setupPrompt: "시작 prompt",
+  setupPromptHint: "PC나 휴대폰의 AI agent에 붙여 넣으세요. 그 agent에게는 이 저장소 하나만 접근을 허용하세요.",
+  setupNeedsRepo: "GitHub에 연결하면 시작 prompt가 나타납니다.",
+  copyPrompt: "prompt 복사", promptCopied: "prompt를 복사했습니다.",
+  agentPrompt: (repo: string) =>
+    `내 일정은 비공개 GitHub 저장소 ${repo}에 있어. 일정, 할 일, 일기를 읽거나 고치기 전에 그 저장소의 AGENT_GUIDE.md를 먼저 읽고 그대로 따라 줘. ` +
+    `commit 메시지는 네 이름으로 시작해 줘 (예: "Pickle: add 치과 예약"). ` +
+    `가이드의 일기 담당 agent가 너라면, 매일 밤 23:00(내 시간대)에 가이드 8장대로 일기를 쓰는 루틴을 만들어 줘.`,
   opacityHint: "100%보다 낮으면 흐린 글자와 경고색을 진하게 바꿉니다. 바탕화면 때문에 글자가 잘 안 보이면 값을 올리세요.",
   trayNote: "창을 닫으면 트레이로 내려갑니다. 끝내려면 트레이 아이콘 메뉴에서 종료를 누르세요.",
   localCopy: "이 PC의 사본",
@@ -205,7 +216,7 @@ const ko = {
     ["Space", "할 일 완료 체크"],
     ["Esc", "대화상자 닫기, 칸 안에서는 저장하고 나가기"],
   ] as [string, string][],
-  closeButton: "닫기",
+  closeButton: "저장",
 
   // Tray menu (lib.rs set_tray_labels)
   trayOpen: "열기", trayQuit: "종료",
@@ -363,6 +374,17 @@ const en: typeof ko = {
   opacity: (v: number) => `Background opacity ${v}%`,
   cellMemo: "Day memo editing", cellMemoDialog: "Dialog", cellMemoPopover: "Popover on the cell",
   cellMemoHint: "The dialog opens in the middle, above desktop icons. The popover edits on the day cell itself but may sit behind desktop icons.",
+  agents: "AI agents", diaryWriter: "Diary writer", diaryWriterOther: "Other",
+  diaryWriterHint: "Only this agent writes the diary each night. It is named in AGENT_GUIDE.md in the repo, so every agent knows.",
+  badWriter: "Use letters, digits, spaces and . _ - only, up to 40 characters.",
+  setupPrompt: "Setup prompt",
+  setupPromptHint: "Paste it into an AI agent on your PC or phone. Give that agent access to this repo only.",
+  setupNeedsRepo: "Connect GitHub to get the setup prompt.",
+  copyPrompt: "Copy prompt", promptCopied: "Prompt copied.",
+  agentPrompt: (repo: string) =>
+    `My calendar lives in the private GitHub repo ${repo}. Before reading or changing any event, task or diary, read AGENT_GUIDE.md in that repo and follow it exactly. ` +
+    `Start every commit message with your name (e.g. "Pickle: add dentist appointment"). ` +
+    `If the guide names you as the diary writer, set up a routine that writes the diary every night at 23:00 in my timezone, as section 8 of the guide says.`,
   opacityHint: "Below 100%, faint text and warning colors turn darker. If the wallpaper makes text hard to read, raise the value.",
   trayNote: "Closing the window sends it to the tray. To quit, choose Quit from the tray icon's menu.",
   localCopy: "Copy on this PC",
@@ -384,7 +406,7 @@ const en: typeof ko = {
     ["Space", "Check a task done"],
     ["Esc", "Close a dialog; in a cell: save and leave"],
   ],
-  closeButton: "Close",
+  closeButton: "Save",
 
   trayOpen: "Open", trayQuit: "Quit",
 };

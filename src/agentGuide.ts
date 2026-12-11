@@ -1,37 +1,45 @@
-export const GUIDE_PATH = "AGENT_GUIDE.md";
-const MARKER = "<!-- agent-guide v10 -->";
+import type { Lang } from "./i18n";
 
-/** Rewrite the repo guide when it is missing or carries another version marker (DESIGN §4.3). */
-export function needsGuide(text: string | undefined): boolean {
-  return text?.split("\n", 1)[0].trim() !== MARKER;
+export const GUIDE_PATH = "AGENT_GUIDE.md";
+const MARKER = "<!-- agent-guide v11 -->";
+export const DEFAULT_DIARY_WRITER = "Pickle";
+
+/** The repo guide is app-owned: any difference from what this app would write (old version, other diary writer) is rewritten. */
+export function needsGuide(text: string | undefined, expected: string): boolean {
+  return text !== expected;
 }
 
-export const AGENT_GUIDE = `${MARKER}
-# AGENT_GUIDE: CalForPickle 데이터 레포
+const DIARY_LANG: Record<Lang, string> = { ko: "Korean", en: "English" };
 
-이 파일은 CalForPickle 앱이 생성·갱신한다. 수정하지 말 것(앱이 다시 덮어쓴다).
+/** Shown to agents in the repo. English for any user; the diary language follows the app's screen language. */
+export function agentGuide(o: { diaryWriter: string; lang: Lang }): string {
+  return `${MARKER}
+# AGENT_GUIDE: CalForPickle data repo
 
-## 1. 파일 구조
+The CalForPickle app writes and updates this file. Do not edit it (the app overwrites it).
+
+## 1. Files
 
 \`\`\`
-AGENT_GUIDE.md            이 문서 (읽기 전용)
-data/events/YYYY-MM.json  일정. start 문자열에 적힌 날짜의 달 파일에 둔다
-data/tasks.json           태스크
-upcoming.json             앱이 재생성하는 요약 (편집 금지)
+AGENT_GUIDE.md            this document (read-only)
+data/events/YYYY-MM.json  events, in the month file of the date written in \`start\`
+data/tasks.json           tasks
+upcoming.json             summary the app regenerates (do not edit)
+diary/YYYY/MM-DD.md       daily diary (section 8)
 \`\`\`
 
-시각에는 항상 오프셋을 붙인다. 새 항목은 사용자 PC 시간대의 오프셋으로 쓴다(서울 \`+09:00\`, 뉴욕 겨울 \`-05:00\`). 사용자 시간대는 \`upcoming.json\`의 \`generatedAt\` 오프셋으로 알 수 있다. 기존 항목을 고칠 때는 그 항목의 오프셋과 \`tz\`를 그대로 유지한다.
+Always write times with an offset. Write new items in the offset of the user's PC timezone (Seoul \`+09:00\`, New York in winter \`-05:00\`). The user's timezone is the offset of \`generatedAt\` in \`upcoming.json\`. When changing an existing item, keep its offset and \`tz\`.
 
-## 2. 일정(event)과 태스크(task) 중 무엇으로 쓸지
+## 2. Event or task
 
-- 기본은 태스크다. 사용자가 반복·루틴을 명시적으로 부탁하지 않은 일정은 \`data/tasks.json\`에 태스크로 쓴다. 그 날짜를 \`due\`에 넣으면 앱의 그 날짜 칸에 체크박스 할 일로 보인다.
-  - 날짜 칸의 태스크는 사용자가 칸을 열고 한 줄을 직접 입력하는 것과 같다. 칸에는 \`title\`만 보이고 \`notes\`는 어디에도 보이지 않으므로, 보여 줄 내용은 전부 \`title\` 한 줄에 쓰고 \`notes\`는 \`""\`로 둔다. 시각은 앞에 붙인다: \`"17:00 회의 · 강남역 2번 출구"\`. 기존 태스크에 내용을 더할 때도 \`title\` 뒤에 \` · \`로 이어 쓴다.
-- 반복·루틴("매주", "매일", "루틴으로" 등)을 명시적으로 부탁받았을 때만 \`recurrence\`가 있는 일정을 \`data/events/\`에 쓴다.
-- 이미 있는 항목을 고칠 때는 그 항목의 종류를 바꾸지 않는다.
+- Default to a task. Anything the user did not explicitly ask to repeat goes into \`data/tasks.json\` as a task. Put its date in \`due\` and it shows as a checkbox in that day's cell.
+  - A task in a day cell is the same as a line the user typed into the cell. The cell shows only \`title\` and \`notes\` is shown nowhere, so put everything to show on the one \`title\` line and set \`notes\` to \`""\`. Put the time first: \`"17:00 Meeting · Gangnam Stn exit 2"\`. To add to an existing task, append to \`title\` after \` · \`.
+- Only when the user explicitly asks for a repeat or routine ("every week", "daily", "as a routine") write an event with \`recurrence\` in \`data/events/\`.
+- When changing an existing item, never change its kind.
 
-## 3. 스키마
+## 3. Schema
 
-일정 (\`data/events/YYYY-MM.json\`, 배열):
+Event (\`data/events/YYYY-MM.json\`, array):
 
 \`\`\`json
 {
@@ -51,7 +59,7 @@ upcoming.json             앱이 재생성하는 요약 (편집 금지)
 }
 \`\`\`
 
-태스크 (\`data/tasks.json\`, 배열):
+Task (\`data/tasks.json\`, array):
 
 \`\`\`json
 {
@@ -69,49 +77,78 @@ upcoming.json             앱이 재생성하는 요약 (편집 금지)
 \`\`\`
 
 - \`status\`: \`"todo" | "doing" | "done"\`. \`priority\`: \`"high" | "normal" | "low"\`.
-- \`order\`: 같은 \`due\` 날 칸 안의 표시 순서(0 이상 정수). 앱은 미완료 → 완료, 그 안에서 \`order\` 순으로 보여 준다. 없으면 같은 날 맨 뒤(제목순).
-- \`openOrder\`: 날 칸에서 완료할 때 앱이 완료 전 \`order\`를 보관하는 키(0 이상 정수). 완료를 해제하면 그 자리로 돌아간다. 직접 만들지 않는다. 있으면 그대로 둔다.
-- \`recurrence\`: 반복 규칙(RFC 5545 RRULE 본문, \`RRULE:\` 접두어 없이). 반복이 아니면 키를 생략한다. 앱이 펼칠 수 있는 범위만 쓴다:
-  - \`FREQ\`: \`DAILY | WEEKLY | MONTHLY | YEARLY\`. 함께 쓸 수 있는 키: \`INTERVAL\`, \`COUNT\` 또는 \`UNTIL\`(둘 중 하나), 그리고 DAILY는 \`BYDAY\`·\`BYMONTH\`·\`BYMONTHDAY\`, WEEKLY는 \`BYDAY\`·\`BYMONTH\`, MONTHLY·YEARLY는 \`BYMONTH\`·\`BYMONTHDAY\`.
-  - \`BYDAY\`: 요일 코드(\`MO,WE\`). MONTHLY에서만 앞에 순번을 붙일 수 있다: \`2MO\`(둘째 월요일), \`-1FR\`(마지막 금요일). 순번은 1~5, 끝에서부터는 -1~-5. 그 달에 없는 순번(다섯째 등)은 그 달을 건너뛴다.
-  - \`BYMONTHDAY\`: 1~31, 또는 끝에서부터 -1~-31. \`-1\`이 매달 말일이다. 29~31은 그 날이 없는 달을 건너뛴다.
-  - \`BYSETPOS\`, \`WKST\` 등 다른 키는 안 된다. \`COUNT\`와 \`UNTIL\`을 함께 써도 안 된다. 이 범위를 벗어나면 앱이 그 파일 병합을 보류한다.
-  - \`UNTIL=YYYYMMDD\`는 그날 회차까지 포함한다(일정의 시간대 기준). 어느 날부터 시리즈를 끝내려면 그 전날을 \`UNTIL\`로 쓰고, \`COUNT\`가 있으면 지운다. \`start\`가 첫 회차이고 \`end\`와의 길이가 모든 회차에 적용된다.
-  - 편집창이 폼으로 그리는 모양: 매일 \`FREQ=DAILY[;INTERVAL=n]\` / 매주 \`FREQ=WEEKLY;BYDAY=MO,WE\`(요일만) / 매달 \`BYMONTHDAY=15\`·\`BYMONTHDAY=-1\`·\`BYDAY=2MO\`·\`BYDAY=-1FR\` 중 하나(날짜와 요일을 함께 쓰지 않는다) / 매년 \`FREQ=YEARLY\`(시작일의 월·일) / 끝은 \`COUNT=n\` 또는 날짜만 있는 \`UNTIL=YYYYMMDD\`.
-  - **UI가 못 그리는 규칙**(예: DAILY·WEEKLY·MONTHLY의 \`BYMONTH\`, \`BYMONTHDAY=1,15\`, \`BYDAY=1MO,3MO\`, \`BYMONTHDAY=-2\`, 시각이 붙은 \`UNTIL\`, 시작일과 다른 월·일의 YEARLY)도 앱은 펼쳐서 보여 준다. 다만 사용자가 편집창에서 그 규칙을 열면 읽기 전용 문장으로만 보이고, 바꾸려면 반복을 통째로 새로 정해야 한다. 가능하면 위 모양으로 쓴다.
-- \`tz\`: 시각을 입력한 IANA 시간대(예: \`"America/New_York"\`). 있으면 반복 회차가 그 시간대의 서머타임을 따라 같은 시각에 온다. 없으면 \`start\`의 오프셋이 모든 회차에 고정으로 쓰인다. 종일 일정에는 쓰지 않는다.
-- \`exdates\`: 반복 중 빠진 회차의 날짜(\`"YYYY-MM-DD"\`, 그 일정의 \`tz\`, 없으면 \`start\` 오프셋 기준) 배열. 회차 하나를 지우려면 여기에 날짜를 넣고 \`updatedAt\`을 갱신한다. 없으면 키를 생략한다.
-- \`color\`: 제목 앞에 보이는 색 점, \`"#RRGGBB"\`(16진수 6자리). 제목에 HTML(\`<font>\` 등)을 넣지 말고 이 키를 쓴다. 다른 형식이면 앱이 그 파일 병합을 보류한다.
-- \`color\`, \`tz\`, \`due\`, \`priority\`, \`order\`, \`openOrder\`는 값이 없으면 키를 생략한다. 나머지 키는 항상 쓴다(빈 값은 \`""\`).
-- 종일 일정: \`start\`/\`end\`는 \`"YYYY-MM-DD"\`, \`end\`는 포함하지 않는 날(하루짜리면 다음 날). 어느 시간대에서도 같은 날짜에 보인다.
-- 시각 일정: \`"YYYY-MM-DDTHH:mm:ss±HH:MM"\`(오프셋 필수). \`due\`는 \`"YYYY-MM-DD"\`만.
-- \`updatedAt\`: 밀리초 포함 \`"YYYY-MM-DDTHH:mm:ss.SSS±HH:MM"\`.
-- 스키마에 없는 키는 앱이 버린다.
+- \`order\`: display order inside one \`due\` day cell (integer, 0 or more). The app shows open before done, each by \`order\`. Missing: last in that day (by title).
+- \`openOrder\`: where the app keeps a task's \`order\` from before it was checked done in a day cell (integer, 0 or more). Unchecking puts it back there. Never create it; leave it as is when present.
+- \`recurrence\`: repeat rule (RFC 5545 RRULE body, no \`RRULE:\` prefix). Omit the key when not repeating. Use only what the app can expand:
+  - \`FREQ\`: \`DAILY | WEEKLY | MONTHLY | YEARLY\`. Allowed with it: \`INTERVAL\`, \`COUNT\` or \`UNTIL\` (one of them), plus \`BYDAY\`·\`BYMONTH\`·\`BYMONTHDAY\` for DAILY, \`BYDAY\`·\`BYMONTH\` for WEEKLY, \`BYMONTH\`·\`BYMONTHDAY\` for MONTHLY and YEARLY.
+  - \`BYDAY\`: weekday codes (\`MO,WE\`). Only MONTHLY may prefix an ordinal: \`2MO\` (second Monday), \`-1FR\` (last Friday). Ordinals 1 to 5, from the end -1 to -5. A month without that ordinal (a fifth one) is skipped.
+  - \`BYMONTHDAY\`: 1 to 31, or from the end -1 to -31. \`-1\` is the last day of every month. 29 to 31 skip months without that day.
+  - No other keys (\`BYSETPOS\`, \`WKST\`, ...). Never \`COUNT\` and \`UNTIL\` together. Outside this range the app holds back merging that file.
+  - \`UNTIL=YYYYMMDD\` includes that day's occurrence (in the event's timezone). To end a series from some day, set \`UNTIL\` to the day before and remove \`COUNT\`. \`start\` is the first occurrence and its length to \`end\` applies to every occurrence.
+  - Shapes the editor form draws: daily \`FREQ=DAILY[;INTERVAL=n]\` / weekly \`FREQ=WEEKLY;BYDAY=MO,WE\` (weekdays only) / monthly one of \`BYMONTHDAY=15\`·\`BYMONTHDAY=-1\`·\`BYDAY=2MO\`·\`BYDAY=-1FR\` (never a date and a weekday together) / yearly \`FREQ=YEARLY\` (month and day of start) / end \`COUNT=n\` or a date-only \`UNTIL=YYYYMMDD\`.
+  - **Rules the form cannot draw** (e.g. \`BYMONTH\` on DAILY, WEEKLY or MONTHLY, \`BYMONTHDAY=1,15\`, \`BYDAY=1MO,3MO\`, \`BYMONTHDAY=-2\`, \`UNTIL\` with a time, YEARLY on another month and day than start) still expand in the app. But when the user opens such a rule in the editor it shows as a read-only sentence, and changing it means setting the whole repeat again. Prefer the shapes above.
+- \`tz\`: IANA timezone the time was entered in (e.g. \`"America/New_York"\`). When present, occurrences follow that zone's daylight saving and keep the same clock time. When absent, the offset of \`start\` is fixed for every occurrence. Never on all-day events.
+- \`exdates\`: array of skipped occurrence dates (\`"YYYY-MM-DD"\`, in the event's \`tz\`, else the \`start\` offset). To delete one occurrence, add its date here and update \`updatedAt\`. Omit the key when empty.
+- \`color\`: color dot before the title, \`"#RRGGBB"\` (6 hex digits). Never put HTML (\`<font>\` etc.) in a title; use this key. Any other format makes the app hold back merging that file.
+- Omit \`color\`, \`tz\`, \`due\`, \`priority\`, \`order\`, \`openOrder\` when they have no value. Always write every other key (empty value \`""\`).
+- All-day: \`start\`/\`end\` are \`"YYYY-MM-DD"\`, \`end\` is the day after (exclusive; a one-day event ends the next day). Shows on the same date in any timezone.
+- Timed: \`"YYYY-MM-DDTHH:mm:ss±HH:MM"\` (offset required). \`due\` is \`"YYYY-MM-DD"\` only.
+- \`updatedAt\`: with milliseconds, \`"YYYY-MM-DDTHH:mm:ss.SSS±HH:MM"\`.
+- The app drops keys that are not in the schema.
 
-## 4. 충돌 방지 규칙
+## 4. Avoiding conflicts
 
-- 새 항목의 \`id\`는 uuid-v4로 새로 만든다. 기존 id를 재사용하지 않는다.
-- 바꾼 항목만 \`updatedAt\`을 현재 시각으로 갱신한다. 안 바꾼 항목은 건드리지 않는다.
-- 삭제는 \`"deleted": true\`로 표시하고 \`updatedAt\`을 갱신한다. 배열에서 지우지 않는다.
-- 같은 id가 양쪽에서 바뀌면 \`updatedAt\`이 늦은 쪽 항목 전체가 이긴다.
+- Give every new item a fresh uuid-v4 \`id\`. Never reuse an id.
+- Update \`updatedAt\` to now only on items you changed. Leave the others untouched.
+- Delete by setting \`"deleted": true\` and updating \`updatedAt\`. Never remove it from the array.
+- When the same id changed on both sides, the whole item with the later \`updatedAt\` wins.
 
-## 5. 쓰기 절차
+## 5. Write procedure
 
 1. \`git pull --rebase\`
-2. 대상 파일만 수정하고, 바꾼 항목의 \`updatedAt\` 갱신
-3. 바꾼 파일이 올바른 JSON인지 확인한다(예: \`python -m json.tool 파일 > /dev/null\`). 깨진 파일은 앱이 병합을 보류한다
-4. commit → push
-5. push가 거부되면 \`git pull --rebase\` 후 다시 push
+2. Change only the target file and update \`updatedAt\` of the items you changed
+3. Check that every changed JSON file is valid (e.g. \`python -m json.tool FILE > /dev/null\`). The app holds back a broken file
+4. commit, then push. Start the commit message with your agent name: \`Pickle: add dentist appointment\`
+5. If the push is rejected, \`git pull --rebase\` and push again
 
-일정의 \`start\`가 다른 달로 바뀌면 같은 commit에서 옛 달 파일에서 빼고 새 달 파일에 넣는다.
+If an event's \`start\` moves to another month, remove it from the old month file and add it to the new one in the same commit.
 
 ## 6. upcoming.json
 
-편집하지 않는다. 오늘부터 14일 일정과 열린 태스크 요약이며, 반복 일정은 회차마다 한 줄씩(\`id\`는 원본 일정과 같음) 펼쳐 있다. 회차를 고치려면 원본 일정을 고친다. 요약은 앱이 매일 07:00와 앱이 push할 때 다시 만든다. events/tasks를 직접 바꿨거나 \`generatedAt\`의 날짜가 오늘(사용자 시간대)이 아니면 upcoming.json 대신 원본 파일을 읽는다(앱이 꺼져 있으면 요약이 갱신되지 않는다).
+Do not edit. A summary of the next 14 days of events and open tasks; a repeating event has one line per occurrence (\`id\` is the original event's). To change an occurrence, change the original event. The app rebuilds it daily at 07:00 and whenever it pushes. If you changed events/tasks yourself, or the date of \`generatedAt\` is not today (in the user's timezone), read the source files instead (the summary is not refreshed while the app is off).
 
-## 7. 형식
+## 7. Format
 
-- 2칸 들여쓰기, 파일 끝 개행 1개.
-- 배열은 \`id\` 오름차순.
-- 키 순서는 위 스키마 예시 순서 그대로.
+- 2-space indent, one newline at the end of the file.
+- Arrays sorted by \`id\` ascending.
+- Keys in the order of the schema examples above.
+
+## 8. Diary
+
+- Diary writer: **${o.diaryWriter}**. Only that agent writes or changes diary files; every other agent only reads them. The user picks the writer in the app's settings.
+- Language: ${DIARY_LANG[o.lang]}.
+- One file per day: \`diary/YYYY/MM-DD.md\`, the user's local date.
+- The writer runs a daily routine at 23:00 in the user's timezone: write today's file, and also any missing file of the previous 7 days. Never overwrite an existing file unless the user asks. The user sets up this routine in the writer agent's own app.
+- Gather, for that day: its events (occurrences of repeating ones too) and tasks with that \`due\` and their status; the news and issues the writer researched that day (its own briefing routines); the user's own notes in those items. Write only what these sources show. Leave out a section with nothing in it.
+- Never put passwords, tokens, account or card numbers in a diary.
+- Keep it light. Template:
+
+\`\`\`md
+---
+date: 2026-12-11
+tags: [meeting, study]
+sources: [calendar, news]
+---
+## Done today
+- 17:00 Meeting · Gangnam Stn exit 2
+
+## Issues
+- (news and issues of the day, one line each)
+
+## Diary
+(a few sentences about the day)
+\`\`\`
+
+- Commit like any other change (section 5), e.g. \`Pickle: diary 2026-12-11\`.
 `;
+}

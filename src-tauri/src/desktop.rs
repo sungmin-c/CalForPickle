@@ -390,13 +390,24 @@ unsafe fn take_click(down: bool, x: i32, y: i32, time: u32) -> Option<bool> {
     Some(swallow)
 }
 
+/// Raised for a dialog the page is the window under the pointer, yet as a child of Progman it still gets no wheel
+/// from Windows: the hook must hand it over then too, or the settings dialog scrolls only by its bar.
+fn wheel_to_page(pinned: bool, inside: bool, over_icons: bool, over_page: bool) -> bool {
+    pinned && inside && (over_icons || over_page)
+}
+
 /// A wheel turn over the pinned app (icon or not) scrolls the page; explorer never sees it, so Ctrl+wheel there
 /// doesn't resize the icons. True when the page took it.
 unsafe fn take_wheel(x: i32, y: i32, delta: i16) -> bool {
     let Ok(s) = ST.try_lock() else { return false };
-    let (pinned, r, parent) = (s.pinned, s.rect, s.parent);
+    let (pinned, r, parent, h) = (s.pinned, s.rect, s.parent, s.hwnd);
     drop(s);
-    if !pinned || parent == 0 || !(x >= r.l && x < r.r && y >= r.t && y < r.b) || desktop_list(x, y).is_none() {
+    let inside = x >= r.l && x < r.r && y >= r.t && y < r.b;
+    if parent == 0 || !inside {
+        return false;
+    }
+    let top = WindowFromPoint(Point { x, y });
+    if !wheel_to_page(pinned, inside, desktop_list(x, y).is_some(), top == h || IsChild(h, top) != 0) {
         return false;
     }
     let Some(app) = APP.get() else { return false };
@@ -491,7 +502,7 @@ pub fn start(app: AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_double, route, set_hook};
+    use super::{is_double, route, set_hook, wheel_to_page};
 
     #[test]
     fn hook_exists_only_while_pinned() {
@@ -513,6 +524,15 @@ mod tests {
         assert_eq!(route(true, false, true), None); // an icon or another window covers the spot
         assert_eq!(route(true, true, true), Some(true)); // desktop active: swallow, or the icon list takes focus and ends an edit
         assert_eq!(route(true, true, false), Some(false)); // another app active: let explorer activate the desktop first
+    }
+
+    #[test]
+    fn wheel_reaches_the_page_over_icons_and_while_raised() {
+        assert!(wheel_to_page(true, true, true, false)); // under the icons
+        assert!(wheel_to_page(true, true, false, true)); // raised for a dialog: the page itself is under the pointer
+        assert!(!wheel_to_page(true, true, false, false)); // another window covers the spot
+        assert!(!wheel_to_page(true, false, true, true)); // outside the app
+        assert!(!wheel_to_page(false, true, true, true)); // unpinned: Windows delivers it
     }
 
     #[test]

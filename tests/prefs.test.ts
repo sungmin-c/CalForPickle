@@ -169,3 +169,13 @@ describe("insideOneScreen", () => {
     expect(insideOneScreen(win(100, 100), [])).toBe(false);
   });
 });
+
+describe("diaryWriter", () => {
+  const w = (v: unknown) => normalizeSettings(JSON.stringify({ diaryWriter: v })).diaryWriter;
+  it("keeps a plain one-line name", () => {
+    for (const n of ["Pickle", "Muse", "My Agent 2", "피클", "a.b_c-d"]) expect(w(n), n).toBe(n);
+  });
+  it("drops names that could break AGENT_GUIDE.md", () => {
+    for (const n of ["", " Pickle", "Pickle ", "a\nb", "**x**", "`x`", "x".repeat(41), 3]) expect(w(n), String(n)).toBeUndefined();
+  });
+});

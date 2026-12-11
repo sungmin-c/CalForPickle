@@ -32,12 +32,15 @@ AI 에이전트가 읽고 쓸 수 있는 Windows용 미니멀 데스크탑 캘�
 2. **앱 연결.** 톱니바퀴 → **GitHub로 연결** → 코드를 복사하고 **GitHub 열기**, 코드 입력 후 승인. 앱은 내 계정의 private 저장소 `calforpickle-data`를 쓰고, 없으면 만든다. public 저장소에는 연결을 거부한다. 토큰은 Windows 자격 증명 관리자에만 저장되고 파일에는 남지 않는다. GitHub의 `repo` 권한은 내 모든 저장소에 미치므로, 저장소 하나로 제한하려면 3번을 쓴다.
 3. **또는 토큰(고급).** **빈 private** 저장소를 만들고 [fine-grained 토큰](https://github.com/settings/personal-access-tokens/new)을 만든다: *Only select repositories* → 그 저장소, *Repository permissions → Contents: Read and write*. 톱니바퀴 → *고급: 토큰 직접 입력* → owner, repo, 토큰 → **저장하고 연결**. 저장된 토큰을 GitHub가 나중에 거부하면 앱에 **다시 연결**이 표시되고, 다시 연결할 때까지 변경은 이 PC에 남는다.
 4. **첫 동기화.** 첫 동기화 때 앱이 저장소에 `AGENT_GUIDE.md`(스키마, 시간대, 쓰기 절차)와 `upcoming.json`(앞으로 14일 요약)을 만든다.
-5. **Pickle 연결.** Pickle에는 **그 저장소 하나만** 접근을 허용한다(GitHub App이면 저장소 접근 목록에 추가). 그다음 owner와 repo를 바꿔 이렇게 보낸다:
+5. **AI agent 연결 (PC·휴대폰).** agent에게는 **그 저장소 하나만** 접근을 허용한다(GitHub App이면 *Only select repositories*로 그 저장소를 추가; 로그인만 허락한 상태로는 private 저장소가 보이지 않는다). 톱니바퀴 → **AI agent** → **prompt 복사**로 내 owner/repo가 채워진 시작 prompt를 복사해 agent에 붙여 넣는다. git을 쓰는 agent(Pickle 등)나 GitHub 커넥터가 있는 agent면 된다. 직접 쓰려면:
 
 ```text
-내 일정은 GitHub 저장소 <owner>/<repo>에 있어. 일정이나 할 일을 읽거나 고치기 전에
-그 저장소의 AGENT_GUIDE.md를 먼저 읽고, 거기 적힌 쓰기 절차를 그대로 따라 줘.
+내 일정은 비공개 GitHub 저장소 <owner>/<repo>에 있어. 일정, 할 일, 일기를 읽거나 고치기 전에 그 저장소의 AGENT_GUIDE.md를 먼저 읽고 그대로 따라 줘.
+commit 메시지는 네 이름으로 시작해 줘 (예: "Pickle: add 치과 예약").
+가이드의 일기 담당 agent가 너라면, 매일 밤 23:00(내 시간대)에 가이드 8장대로 일기를 쓰는 루틴을 만들어 줘.
 ```
+
+6. **자동 일기.** 톱니바퀴 → **AI agent** → **일기 담당 agent**(기본 Pickle)를 고른다. 그 agent만 매일 밤 `diary/YYYY/MM-DD.md`에 그날 일정과 자기가 조사한 이슈를 모아 일기를 쓴다. 일기 언어는 앱 언어를 따른다.
 
 ### 사용법
 

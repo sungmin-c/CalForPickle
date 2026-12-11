@@ -32,12 +32,15 @@ A minimalist Windows desktop calendar that an AI agent can read and write. Your 
 2. **Connect the app.** Gear icon → **Connect with GitHub** → copy the code, **Open GitHub**, enter it and approve. The app uses the private repo `calforpickle-data` in your account and creates it if missing; it refuses a public one. The token goes to Windows Credential Manager, never to a file. GitHub's `repo` permission covers all your repositories; for access limited to one repo, use step 3 instead.
 3. **Or a token (Advanced).** Create an **empty private** repo, then a [fine-grained token](https://github.com/settings/personal-access-tokens/new): *Only select repositories* → that repo, *Repository permissions → Contents: Read and write*. Gear icon → *Advanced: enter a token* → owner, repo, token → **Save and connect**. If GitHub later rejects the saved token, the app shows **Reconnect**; changes stay on this PC until you connect again.
 4. **First sync.** On first sync the app writes `AGENT_GUIDE.md` (schema, timezone, write procedure) and `upcoming.json` (next 14 days) to the repo.
-5. **Connect Pickle.** Give Pickle access to **that repo only** (for a GitHub App: add the repo under its repository access). Then send it this, with your own owner and repo:
+5. **Connect AI agents (PC and phone).** Give each agent access to **that repo only** (for a GitHub App: add the repo under *Only select repositories*; an app you only signed in to cannot see private repos). Gear icon → **AI agents** → **Copy prompt** copies a setup prompt with your owner/repo filled in; paste it into the agent. Any agent that can use git (like Pickle) or has a GitHub connector works. To write it yourself:
 
 ```text
-My calendar lives in the GitHub repo <owner>/<repo>. Before reading or changing any event or task,
-read AGENT_GUIDE.md in that repo and follow its write procedure exactly.
+My calendar lives in the private GitHub repo <owner>/<repo>. Before reading or changing any event, task or diary, read AGENT_GUIDE.md in that repo and follow it exactly.
+Start every commit message with your name (e.g. "Pickle: add dentist appointment").
+If the guide names you as the diary writer, set up a routine that writes the diary every night at 23:00 in my timezone, as section 8 of the guide says.
 ```
+
+6. **Daily diary.** Gear icon → **AI agents** → **Diary writer** (Pickle by default). Only that agent writes `diary/YYYY/MM-DD.md` each night from the day's events and the issues it researched. The diary follows the app's language.
 
 ### Using it
 

@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { AGENT_GUIDE, GUIDE_PATH, needsGuide } from "./agentGuide";
+import { agentGuide, DEFAULT_DIARY_WRITER, GUIDE_PATH, needsGuide } from "./agentGuide";
 import { mergeItems, pruneTombstones } from "./merge";
 import {
   nextStamp,
@@ -96,8 +96,11 @@ export function createSync(opts: {
   now?: () => Date;
   debounceMs?: number;
   onChange?: () => void;
+  /** The AGENT_GUIDE.md this app wants in the repo; read at every pull, so a settings change lands on the next sync. */
+  guide?: () => string;
 }) {
   const { remote, local, now = () => new Date(), debounceMs = 15_000, onChange = () => {} } = opts;
+  const { guide: wantGuide = () => agentGuide({ diaryWriter: DEFAULT_DIARY_WRITER, lang: "ko" }) } = opts;
   let events: Event[] = [];
   let tasks: Task[] = [];
   let st: Persisted = { files: {}, dirty: [] };
@@ -212,8 +215,9 @@ export function createSync(opts: {
 
     const guide = await remote.get(GUIDE_PATH);
     if (guide) st.files[GUIDE_PATH] = guide.sha;
-    if (needsGuide(guide?.text)) {
-      await disk(() => local.write(GUIDE_PATH, AGENT_GUIDE));
+    const want = wantGuide();
+    if (needsGuide(guide?.text, want)) {
+      await disk(() => local.write(GUIDE_PATH, want));
       markDirty([GUIDE_PATH]);
     }
     st.lastPullAt = stampIn(now().getTime());

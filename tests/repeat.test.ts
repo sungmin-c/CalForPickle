@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { AGENT_GUIDE } from "../src/agentGuide";
+import { agentGuide } from "../src/agentGuide";
+
+const AGENT_GUIDE = agentGuide({ diaryWriter: "Pickle", lang: "ko" });
 import { expand, parseRule } from "../src/recur";
 import { addDays } from "../src/ui/dates";
 import { defaultRepeat, deleteFrom, formToRule, nextRule, repeatError, ruleToForm, skipsMonths } from "../src/ui/repeat";
@@ -225,7 +227,7 @@ describe("AGENT_GUIDE rule examples match the engine and the form", () => {
   const drawn = ["FREQ=DAILY;INTERVAL=2", "FREQ=WEEKLY;BYDAY=MO,WE", "FREQ=MONTHLY;BYMONTHDAY=15", "FREQ=MONTHLY;BYMONTHDAY=-1", "FREQ=MONTHLY;BYDAY=2MO", "FREQ=MONTHLY;BYDAY=-1FR", "FREQ=YEARLY", "FREQ=DAILY;COUNT=5", "FREQ=DAILY;UNTIL=20261231"];
   const notDrawn = ["FREQ=WEEKLY;BYMONTH=3", "FREQ=MONTHLY;BYMONTHDAY=1,15", "FREQ=MONTHLY;BYDAY=1MO,3MO", "FREQ=MONTHLY;BYMONTHDAY=-2", "FREQ=DAILY;UNTIL=20261231T235959Z", "FREQ=YEARLY;BYMONTH=3"];
   it("documents the new syntax and the read-only warning", () => {
-    for (const w of ["BYMONTHDAY=-1", "BYDAY=2MO", "BYDAY=-1FR", "UI가 못 그리는 규칙"]) expect(AGENT_GUIDE).toContain(w);
+    for (const w of ["BYMONTHDAY=-1", "BYDAY=2MO", "BYDAY=-1FR", "Rules the form cannot draw"]) expect(AGENT_GUIDE).toContain(w);
   });
   it("drawn ones draw, the others parse but stay read-only", () => {
     for (const t of drawn) expect(ruleToForm(t, "2026-11-15"), t).not.toBeNull();
@@ -235,6 +237,6 @@ describe("AGENT_GUIDE rule examples match the engine and the form", () => {
     }
   });
   it("no longer says Nth weekday is unsupported", () => {
-    expect(AGENT_GUIDE).not.toContain("몇째 주");
+    expect(AGENT_GUIDE).not.toMatch(/ordinal.*not supported/i);
   });
 });
