@@ -116,6 +116,14 @@ export function repeatError(f: RepeatForm, start: string): string {
   return "";
 }
 
+/** True when an occurrence is still running as the next one starts, so one day shows the routine twice (the series' last day
+ *  typed as the event's last day). ponytail: looks at the first 1500 days; rarer repeats than that are not checked. */
+export function overlapsItself(e: Event): boolean {
+  const first = seriesDate(e);
+  const occ = expand([{ ...e, exdates: [] }], first, addDays(first, 1500));
+  return occ.some((o, i) => i > 0 && instant(o.start) < instant(occ[i - 1].end));
+}
+
 /** True when the chosen day does not exist in every month (29-31), or a yearly Feb 29: those occurrences are skipped (D6). */
 export const skipsMonths = (f: RepeatForm, start: string): boolean =>
   (f.freq === "MONTHLY" && f.mode === "date" && (f.monthDay ?? startDay(start)) >= 29) || (f.freq === "YEARLY" && start.slice(5, 10) === "02-29");

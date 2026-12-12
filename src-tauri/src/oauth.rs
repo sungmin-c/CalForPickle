@@ -92,7 +92,8 @@ pub fn gh_device_cancel() {
 
 #[derive(Debug, PartialEq)]
 enum Poll {
-    Token(String),
+    /// Access token, and the refresh token when the access token expires (8 h).
+    Token(String, Option<String>),
     Wait(u64),
     Fail(String),
 }
@@ -100,7 +101,7 @@ enum Poll {
 /// expired_token / access_denied are passed through as-is: the UI shows its own message for them.
 fn poll_step(v: &Value, interval: u64) -> Poll {
     if let Some(t) = v["access_token"].as_str() {
-        return Poll::Token(t.to_owned());
+        return Poll::Token(t.to_owned(), v["refresh_token"].as_str().map(str::to_owned));
     }
     match v["error"].as_str() {
         Some("authorization_pending") => Poll::Wait(interval),
@@ -126,7 +127,7 @@ pub async fn gh_device_finish() -> Result<github::Connected, String> {
         "client_id={}&device_code={code}&grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code",
         client_id()?
     );
-    let token = loop {
+    let (token, refresh_token) = loop {
         tokio::time::sleep(Duration::from_secs(interval)).await;
         if !current() {
             return Err("cancelled".into());
@@ -135,7 +136,7 @@ pub async fn gh_device_finish() -> Result<github::Connected, String> {
             return Err("expired_token".into());
         }
         match poll_step(&post_form(TOKEN_URL, body.clone()).await?, interval) {
-            Poll::Token(t) => break t,
+            Poll::Token(t, r) => break (t, r),
             Poll::Wait(n) => interval = n,
             Poll::Fail(e) => return Err(e),
         }
@@ -144,8 +145,26 @@ pub async fn gh_device_finish() -> Result<github::Connected, String> {
         gh_device_cancel();
     }
     let c = github::ensure_repo(&token, DATA_REPO).await?;
-    secret::store(&token)?;
+    secret::store(&token, refresh_token.as_deref())?;
     Ok(c)
+}
+
+/// A refresh token works once, so only one caller may spend it.
+static REFRESHING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// The token to retry with after `rejected` got a 401. None when there is nothing to refresh with (a PAT, a login from
+/// before refresh tokens were kept) or GitHub refuses: then only logging in again helps. A device flow needs no client secret.
+pub async fn refresh(rejected: &str) -> Result<Option<String>, String> {
+    let _one = REFRESHING.lock().await;
+    let stored = secret::token()?;
+    if stored != rejected {
+        return Ok(Some(stored)); // another request refreshed while this one waited
+    }
+    let Some(refresh_token) = secret::refresh_token().filter(|t| plain(t)) else { return Ok(None) };
+    let body = format!("client_id={}&grant_type=refresh_token&refresh_token={refresh_token}", client_id()?);
+    let Poll::Token(token, next) = poll_step(&post_form(TOKEN_URL, body).await?, 0) else { return Ok(None) };
+    secret::store(&token, next.as_deref())?;
+    Ok(Some(token))
 }
 
 #[cfg(test)]
@@ -155,7 +174,9 @@ mod tests {
 
     #[test]
     fn poll_responses() {
-        assert_eq!(poll_step(&json!({"access_token": "t", "scope": "repo"}), 5), Poll::Token("t".into()));
+        assert_eq!(poll_step(&json!({"access_token": "t", "scope": "repo"}), 5), Poll::Token("t".into(), None));
+        let expiring = json!({"access_token": "t", "expires_in": 28800, "refresh_token": "r"});
+        assert_eq!(poll_step(&expiring, 5), Poll::Token("t".into(), Some("r".into())));
         assert_eq!(poll_step(&json!({"error": "authorization_pending"}), 5), Poll::Wait(5));
         assert_eq!(poll_step(&json!({"error": "slow_down", "interval": 10}), 5), Poll::Wait(10));
         assert_eq!(poll_step(&json!({"error": "slow_down"}), 10), Poll::Wait(15));

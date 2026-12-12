@@ -74,7 +74,7 @@ describe("5. app edit right after a Pickle push", () => {
     await sync.load();
     await sync.syncNow();
     expect(sync.status().state).toBe("done");
-    expect(r.files["AGENT_GUIDE.md"]).toMatch(/^<!-- agent-guide v11 -->/);
+    expect(r.files["AGENT_GUIDE.md"]).toMatch(/^<!-- agent-guide v12 -->/);
     expect(r.files["AGENT_GUIDE.md"]).toContain("generatedAt");
     expect(r.files["AGENT_GUIDE.md"]).toContain("set `notes` to `\"\"`");
 

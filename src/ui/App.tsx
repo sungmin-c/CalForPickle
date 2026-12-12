@@ -306,7 +306,7 @@ export function App() {
 
   // sync keeps the same array until its data changes; a fresh filter() per render would make Calendar re-measure every cell.
   const stored = engine?.sync.events();
-  const visibleEvents = useMemo(() => stored?.filter((e) => !e.deleted) ?? [], [stored]);
+  const visibleEvents = useMemo(() => stored?.filter((e) => !e.deleted && !e.hidden) ?? [], [stored]);
 
   if (fatal) return <p class="fatal" role="alert">{tr.fatal}{fatal}</p>;
   if (!engine) return <p class="fatal">{tr.loading}</p>;
@@ -416,7 +416,7 @@ export function App() {
         <EventDialog key={editEvent.event.id} event={editEvent.event} isNew={editEvent.isNew} day={editEvent.day}
           {...routineList(sync.events(), now)}
           onPick={(e) => setEditEvent({ event: e, isNew: false })}
-          onSave={saveEvent} onClose={() => setEditEvent(null)} />
+          onSave={saveEvent} onUpdate={(e) => void sync.saveEvent(e).then(bump)} onClose={() => setEditEvent(null)} />
       )}
       {editTask && <TaskDialog task={editTask} onSave={saveTask} onClose={() => setEditTask(null)} />}
       {showSettings && (

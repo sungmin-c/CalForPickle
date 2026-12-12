@@ -13,6 +13,10 @@ export const Dot = ({ color }: { color?: string }) => (color ? <i class="dot" ar
 
 export const Prev = () => <Svg><path d="M10 3 5 8l5 5" /></Svg>;
 export const Next = () => <Svg><path d="m6 3 5 5-5 5" /></Svg>;
+export const Eye = () => <Svg><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" /><circle cx="8" cy="8" r="1.75" /></Svg>;
+export const EyeOff = () => <Svg><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM2.5 13.5l11-11" /></Svg>;
+export const Pencil = () => <Svg><path d="M11 2.5 13.5 5 5.5 13H3v-2.5z" /></Svg>;
+export const Trash = () => <Svg><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.7 9h6.6l.7-9" /></Svg>;
 export const Book = () => <Svg><path d="M8 4C6.5 2.8 4.5 2.5 2 3v9.5c2.5-.5 4.5-.2 6 1 1.5-1.2 3.5-1.5 6-1V3c-2.5-.5-4.5-.2-6 1v9.5" /></Svg>;
 export const Menu = () => <Svg><path d="M2.5 4h11M2.5 8h11M2.5 12h11" /></Svg>;
 export const Close = () => <Svg><path d="m4 4 8 8M12 4l-8 8" /></Svg>;

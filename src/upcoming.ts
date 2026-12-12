@@ -23,7 +23,7 @@ export function generateUpcoming(events: Event[], tasks: Task[], now: Date): Upc
   const byId = (a: { id: string }, b: { id: string }) => byKey(a.id, b.id);
 
   // A recurring event shows once per occurrence, each under the event's own id.
-  const evs = expand(events.filter((e) => !e.deleted), from, to)
+  const evs = expand(events.filter((e) => !e.deleted && !e.hidden), from, to)
     .filter((e) => overlaps(e, from, to))
     .sort((a, b) => startOf(a) - startOf(b) || byId(a, b))
     .map(({ id, title, start, end, allDay, location }) => ({ id, title, start, end, allDay, location }));

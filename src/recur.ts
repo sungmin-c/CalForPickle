@@ -140,7 +140,8 @@ export function expand(events: Event[], from: string, to: string): Event[] {
     const skip = new Set(e.exdates);
     const stamp = (x: number) => stampIn(x, zone).replace(".000", "");
     // The series' date can run up to a day either side of the local one.
-    const before = addDays(from, -2);
+    // An occurrence that began its own length before the range can still reach into it.
+    const before = addDays(from, -2 - Math.ceil(span / DAY_MS));
     const last = addDays(to, 2);
     const msOf = (d: string) => (e.allDay ? dayStart(d) : at(d, time, zone));
     let n = 0;

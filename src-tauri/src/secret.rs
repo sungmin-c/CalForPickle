@@ -4,9 +4,27 @@ use keyring::{Entry, Error};
 
 const SERVICE: &str = "CalForPickle";
 const USER: &str = "github-pat";
+/// OAuth logins whose access token expires also get a one-use token that buys the next pair (oauth.rs).
+const REFRESH: &str = "github-refresh";
 
 fn entry() -> Result<Entry, String> {
     Entry::new(SERVICE, USER).map_err(|e| e.to_string())
+}
+
+fn refresh_entry() -> Result<Entry, String> {
+    Entry::new(SERVICE, REFRESH).map_err(|e| e.to_string())
+}
+
+pub fn refresh_token() -> Option<String> {
+    refresh_entry().ok()?.get_password().ok()
+}
+
+/// Removing an absent entry is not an error.
+fn remove(e: Entry) -> Result<(), String> {
+    match e.delete_credential() {
+        Ok(()) | Err(Error::NoEntry) => Ok(()),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 /// For Rust-side HTTP only.
@@ -17,18 +35,23 @@ pub fn token() -> Result<String, String> {
     })
 }
 
-/// Replaces the stored token (PAT or OAuth).
-pub fn store(token: &str) -> Result<(), String> {
+/// Replaces the stored token (PAT or OAuth) and its refresh token; None drops a previous login's.
+pub fn store(token: &str, refresh: Option<&str>) -> Result<(), String> {
     let t = token.trim();
     if t.is_empty() {
         return Err("empty token".into());
+    }
+    // Refresh first: it was issued once and cannot be fetched again.
+    match refresh {
+        Some(r) => refresh_entry()?.set_password(r).map_err(|e| e.to_string())?,
+        None => remove(refresh_entry()?)?,
     }
     entry()?.set_password(t).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub fn secret_set(token: String) -> Result<(), String> {
-    store(&token)
+    store(&token, None)
 }
 
 #[tauri::command]
@@ -59,8 +82,6 @@ mod tests {
 /// "연결 해제": removing an absent token is not an error.
 #[tauri::command]
 pub fn secret_delete() -> Result<(), String> {
-    match entry()?.delete_credential() {
-        Ok(()) | Err(Error::NoEntry) => Ok(()),
-        Err(e) => Err(e.to_string()),
-    }
+    remove(refresh_entry()?)?;
+    remove(entry()?)
 }

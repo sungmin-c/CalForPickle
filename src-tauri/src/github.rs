@@ -1,6 +1,6 @@
 //! GitHub Contents API. The stored token is read from Credential Manager here and nowhere else; it is never logged.
 
-use crate::{files::check_path, secret};
+use crate::{files::check_path, oauth, secret};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use reqwest::{Client, RequestBuilder, Response, StatusCode};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -71,8 +71,18 @@ async fn send(req: RequestBuilder) -> Result<Response, String> {
     send_accept(req, JSON_ACCEPT).await
 }
 
+/// With the stored token; a 401 is retried once with a refreshed one (OAuth tokens expire after 8 h).
 async fn send_accept(req: RequestBuilder, accept: &str) -> Result<Response, String> {
-    send_with(req, accept, &secret::token()?).await
+    let token = secret::token()?;
+    let again = req.try_clone();
+    let res = send_with(req, accept, &token).await?;
+    if res.status() == StatusCode::UNAUTHORIZED
+        && let Some(again) = again
+        && let Some(fresh) = oauth::refresh(&token).await?
+    {
+        return send_with(again, accept, &fresh).await;
+    }
+    Ok(res)
 }
 
 async fn send_with(req: RequestBuilder, accept: &str, token: &str) -> Result<Response, String> {

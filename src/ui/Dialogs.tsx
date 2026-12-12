@@ -4,8 +4,8 @@ import { tr } from "../i18n";
 import type { Event, Priority, Status, Task } from "../model";
 import { describeRule } from "../recur";
 import { addMonths, fromForm, longDate, toForm, weekday, type EventForm } from "./dates";
-import { Dot } from "./icons";
-import { defaultRepeat, deleteFrom, formToRule, nextRule, repeatError, ruleToForm, seriesDate, skipsMonths, startDay, startNth, type RepeatForm } from "./repeat";
+import { Dot, Eye, EyeOff, Pencil, Trash } from "./icons";
+import { defaultRepeat, deleteFrom, formToRule, nextRule, overlapsItself, repeatError, ruleToForm, seriesDate, skipsMonths, startDay, startNth, type RepeatForm } from "./repeat";
 
 /** Native modal dialog: the page behind is inert (focus stays inside); Esc or a click on the backdrop closes it.
  *  only closes when press and release both land outside, so a drag out of a text field keeps it open. */
@@ -163,16 +163,20 @@ const SWATCHES = ["#F12424", "#F28C1E", "#E6B800", "#1A7F37", "#1CA9A9", "#2456B
 export function EventDialog(p: {
   event: Event; isNew: boolean; day?: string; routines: Event[]; ended: Set<string>;
   onPick: (e: Event) => void; onSave: (e: Event) => void; onClose: () => void;
+  /** A change from the routine list: saved with the dialog staying open. */
+  onUpdate: (e: Event) => void;
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
   useEffect(() => void (confirmDelete && cancelRef.current?.focus()), [confirmDelete]);
+  const [dropId, setDropId] = useState(""); // routine in the list waiting for its delete to be confirmed
   // A new all-day event arrives with end == start; show it as a one-day event.
   const [f, setF] = useState<EventForm>(() => {
     const form = toForm(p.event);
     return p.isNew ? { ...form, endDate: form.startDate } : form;
   });
   const [color, setColor] = useState(p.event.color);
+  const [skipped, setSkipped] = useState(p.event.exdates ?? []);
   const [error, setError] = useState("");
   const set = (k: keyof EventForm) => (e: Input) => setF({ ...f, [k]: e.currentTarget.value });
   // Repeat form; null = the stored rule is one the form can't draw (shown read-only, saved as written unless replaced).
@@ -180,21 +184,28 @@ export function EventDialog(p: {
   const [init] = useState(() => (p.event.recurrence ? ruleToForm(p.event.recurrence, origStart) : defaultRepeat()));
   const [rep, setRep] = useState(init);
   const advanced = init === null;
+  // A repeating event is one day unless said otherwise: a visible "last day" next to the repeat reads as the routine's end.
+  const [multi, setMulti] = useState(() => f.endDate > f.startDate);
+  const repeating = !rep || rep.freq !== "NONE";
+  const form = repeating && !multi ? { ...f, endDate: f.startDate } : f;
   // The event as the form would save it now: its series date and zone feed the repeat's start-following values and the preview.
-  const cur = fromForm(f, p.event);
+  const cur = fromForm(form, p.event);
   const now = typeof cur === "string" ? p.event : cur;
   const start = seriesDate(now);
   const rule = rep && rep.freq !== "NONE" && !repeatError(rep, start) ? formToRule(rep, start) : "";
 
   const submit = (ev: SubmitEvent) => {
     ev.preventDefault();
-    const out = fromForm(f, p.event);
+    const out = fromForm(form, p.event);
     if (typeof out === "string") return setError(out);
     const bad = rep && repeatError(rep, seriesDate(out));
     if (bad) return setError(bad);
     const next = nextRule(rep, p.event.recurrence, origStart, seriesDate(out));
     if (next) out.recurrence = next;
     else delete out.recurrence;
+    if (next && overlapsItself(out)) return setError(tr.selfOverlap);
+    if (skipped.length) out.exdates = skipped;
+    else delete out.exdates;
     if (color) out.color = color;
     else delete out.color;
     p.onSave(out);
@@ -203,6 +214,16 @@ export function EventDialog(p: {
   return (
     <Modal title={p.isNew ? tr.newRoutine : tr.editRoutine} onClose={p.onClose}>
       <form onSubmit={submit}>
+        {!p.isNew && p.event.recurrence && (
+          <div class="chips">
+            {p.day && !p.event.hidden && (
+              <button type="button" onClick={() => p.onSave({ ...p.event, exdates: [...new Set([...skipped, p.day!])].sort() })}>
+                {tr.skipThis(tr.md(p.day))}
+              </button>
+            )}
+            <button type="button" onClick={() => p.onSave({ ...p.event, hidden: !p.event.hidden })}>{p.event.hidden ? tr.unhide : tr.hide}</button>
+          </div>
+        )}
         <Field id="ev-title" label={tr.title}>
           <input id="ev-title" value={f.title} onInput={set("title")} autoFocus />
         </Field>
@@ -237,11 +258,19 @@ export function EventDialog(p: {
             </Field>
           )}
         </div>
+        {repeating && (
+          <label class="check">
+            <input type="checkbox" checked={multi} onChange={(e) => setMulti(e.currentTarget.checked)} />
+            {tr.multiDay}
+          </label>
+        )}
         <div class="row">
-          <Field id="ev-ed" label={f.allDay ? tr.lastDate : tr.endDate}>
-            <input id="ev-ed" type="date" value={f.endDate} required onInput={set("endDate")} />
-            <DateKo d={f.endDate} />
-          </Field>
+          {(!repeating || multi) && (
+            <Field id="ev-ed" label={f.allDay ? tr.lastDate : tr.endDate}>
+              <input id="ev-ed" type="date" value={f.endDate} required onInput={set("endDate")} />
+              <DateKo d={f.endDate} />
+            </Field>
+          )}
           {!f.allDay && (
             <Field id="ev-et" label={tr.endTime}>
               <input id="ev-et" type="time" value={f.endTime} required onInput={set("endTime")} />
@@ -263,6 +292,19 @@ export function EventDialog(p: {
           {/* Live preview: the same sentence the routine list shows. */}
           <p class="hint" aria-live="polite">{rule && tr.repeats(describeRule(rule, now.start, now.tz))}</p>
         </div>
+        {!p.isNew && p.event.recurrence && skipped.length > 0 && (
+          <details>
+            <summary>{tr.skippedDays(skipped.length)}</summary>
+            <div class="chips">
+              {skipped.map((x) => (
+                <button key={x} type="button" aria-label={tr.restoreDay(tr.longDate(x))} onClick={() => setSkipped(skipped.filter((v) => v !== x))}>
+                  {tr.longDate(x)}
+                </button>
+              ))}
+            </div>
+            <p class="hint">{tr.restoreHint}</p>
+          </details>
+        )}
         {/* New events are title + date only; editing still shows what Pickle may have written. */}
         {!p.isNew && (
           <>
@@ -281,9 +323,6 @@ export function EventDialog(p: {
             <div class="actions">
               {p.day ? (
                 <>
-                  <button type="button" class="danger" onClick={() => p.onSave({ ...p.event, exdates: [...new Set([...(p.event.exdates ?? []), p.day!])].sort() })}>
-                    {tr.deleteThis(tr.md(p.day))}
-                  </button>
                   <button type="button" class="danger" onClick={() => p.onSave(deleteFrom(p.event, p.day!) ?? { ...p.event, deleted: true })}>
                     {tr.deleteFromDay(tr.md(p.day))}
                   </button>
@@ -315,10 +354,28 @@ export function EventDialog(p: {
             <ul>
               {p.routines.map((e) => (
                 <li key={e.id}>
-                  <button type="button" class="routine" onClick={() => p.onPick(e)}>
-                    <span><Dot color={e.color} />{e.title || tr.untitled}</span>
-                    <span class="meta">{p.ended.has(e.id) && tr.ended}{describeRule(e.recurrence!, e.start, e.tz)}</span>
-                  </button>
+                  <div class="routine-row">
+                    <button type="button" class="routine" onClick={() => p.onPick(e)}>
+                      <span><Dot color={e.color} />{e.title || tr.untitled}</span>
+                      <span class="meta">{e.hidden && tr.hidden}{p.ended.has(e.id) && tr.ended}{describeRule(e.recurrence!, e.start, e.tz)}</span>
+                    </button>
+                    {([
+                      [e.hidden ? tr.unhide : tr.hide, e.hidden ? <EyeOff /> : <Eye />, () => p.onUpdate({ ...e, hidden: !e.hidden })],
+                      [tr.editRoutine, <Pencil />, () => p.onPick(e)],
+                      [tr.delete, <Trash />, () => setDropId(e.id)],
+                    ] as const).map(([label, icon, act], i) => (
+                      <button key={i} type="button" class="icon" title={label} aria-label={`${label}: ${e.title || tr.untitled}`} onClick={act}>{icon}</button>
+                    ))}
+                  </div>
+                  {dropId === e.id && (
+                    <div class="confirm" role="group" aria-label={tr.delete}>
+                      <p>{tr.confirmDeleteRoutine(e.title || tr.untitled)}</p>
+                      <div class="actions">
+                        <button type="button" class="danger" onClick={() => (setDropId(""), p.onUpdate({ ...e, deleted: true }))}>{tr.delete}</button>
+                        <button type="button" onClick={() => setDropId("")}>{tr.cancel}</button>
+                      </div>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

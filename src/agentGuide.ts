@@ -1,7 +1,7 @@
 import type { Lang } from "./i18n";
 
 export const GUIDE_PATH = "AGENT_GUIDE.md";
-const MARKER = "<!-- agent-guide v11 -->";
+const MARKER = "<!-- agent-guide v12 -->";
 export const DEFAULT_DIARY_WRITER = "Pickle";
 
 /** The repo guide is app-owned: any difference from what this app would write (old version, other diary writer) is rewritten. */
@@ -89,6 +89,7 @@ Task (\`data/tasks.json\`, array):
   - **Rules the form cannot draw** (e.g. \`BYMONTH\` on DAILY, WEEKLY or MONTHLY, \`BYMONTHDAY=1,15\`, \`BYDAY=1MO,3MO\`, \`BYMONTHDAY=-2\`, \`UNTIL\` with a time, YEARLY on another month and day than start) still expand in the app. But when the user opens such a rule in the editor it shows as a read-only sentence, and changing it means setting the whole repeat again. Prefer the shapes above.
 - \`tz\`: IANA timezone the time was entered in (e.g. \`"America/New_York"\`). When present, occurrences follow that zone's daylight saving and keep the same clock time. When absent, the offset of \`start\` is fixed for every occurrence. Never on all-day events.
 - \`exdates\`: array of skipped occurrence dates (\`"YYYY-MM-DD"\`, in the event's \`tz\`, else the \`start\` offset). To delete one occurrence, add its date here and update \`updatedAt\`. Omit the key when empty.
+- \`hidden\`: \`true\` keeps a repeating event off the calendar and \`upcoming.json\` without deleting it (the user's "hide"). It goes after \`exdates\`. Omit the key when not hidden; leave it as is when present. To skip a single day use \`exdates\`, not this.
 - \`color\`: color dot before the title, \`"#RRGGBB"\` (6 hex digits). Never put HTML (\`<font>\` etc.) in a title; use this key. Any other format makes the app hold back merging that file.
 - Omit \`color\`, \`tz\`, \`due\`, \`priority\`, \`order\`, \`openOrder\` when they have no value. Always write every other key (empty value \`""\`).
 - All-day: \`start\`/\`end\` are \`"YYYY-MM-DD"\`, \`end\` is the day after (exclusive; a one-day event ends the next day). Shows on the same date in any timezone.
