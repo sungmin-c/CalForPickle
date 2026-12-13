@@ -125,6 +125,7 @@ pub fn run() {
             oauth::gh_device_open,
             oauth::gh_device_cancel,
             oauth::gh_device_finish,
+            oauth::gh_device_verify,
             files::local_read,
             files::local_write,
             files::local_list,

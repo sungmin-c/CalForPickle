@@ -5,6 +5,8 @@ import { tr, type Lang } from "../i18n";
 import { Modal } from "./Dialogs";
 import { DEFAULT_DIARY_WRITER } from "../agentGuide";
 import { isWriterName, MIN_OPACITY, type Settings } from "./prefs";
+import { checkLock, LOCK_FILE, makeLock, MIN_PASSWORD, parseLock } from "../diaryLock";
+import { tauriLocal } from "../sync";
 
 const NAME = /^[A-Za-z0-9._-]+$/; // same rule as the Rust side
 
@@ -60,6 +62,35 @@ export function SettingsDialog(p: {
   }, [!!device]);
   // Closing the dialog mid-login stops the polling in Rust.
   useEffect(() => () => void invoke("gh_device_cancel").catch(() => {}), []);
+
+  // Diary password (diaryLock.ts). Changing or turning it off needs the current one.
+  const [hasLock, setHasLock] = useState<boolean | null>(null);
+  const [cur, setCur] = useState("");
+  const [pw1, setPw1] = useState("");
+  const [pw2, setPw2] = useState("");
+  const [lockBusy, setLockBusy] = useState(false);
+  const [lockMsg, setLockMsg] = useState("");
+  useEffect(() => void tauriLocal.read(LOCK_FILE).then((t) => setHasLock(!!parseLock(t)), (e) => setLockMsg(tr.failed(String(e)))), []);
+  const saveLock = async (remove: boolean) => {
+    setLockMsg("");
+    if (!remove && [...pw1.normalize("NFC")].length < MIN_PASSWORD) return setLockMsg(tr.lockShort(MIN_PASSWORD));
+    if (!remove && pw1.normalize("NFC") !== pw2.normalize("NFC")) return setLockMsg(tr.lockMismatch);
+    setLockBusy(true);
+    try {
+      const lock = parseLock(await tauriLocal.read(LOCK_FILE)); // the diary window may have removed it meanwhile
+      if (lock && !(await checkLock(cur, lock))) return setLockMsg(tr.lockWrong);
+      await tauriLocal.write(LOCK_FILE, remove ? "null\n" : JSON.stringify(await makeLock(pw1)) + "\n");
+      setLockMsg(remove ? tr.lockRemoved : lock ? tr.lockChanged : tr.lockSaved);
+      setHasLock(!remove);
+      setCur("");
+      setPw1("");
+      setPw2("");
+    } catch (e) {
+      setLockMsg(tr.failed(String(e)));
+    } finally {
+      setLockBusy(false);
+    }
+  };
 
   const run = async (fn: () => Promise<void>, done: string) => {
     setBusy(true);
@@ -213,6 +244,44 @@ export function SettingsDialog(p: {
           ) : <p class="note">{tr.setupNeedsRepo}</p>}
         </div>
       </section>
+
+      {hasLock !== null && (
+        <section aria-labelledby="set-lock">
+          <h3 id="set-lock">{tr.diaryLock}</h3>
+          <p class="note">{hasLock ? tr.lockOn : tr.lockOff}</p>
+          <form onSubmit={(e) => (e.preventDefault(), void saveLock(false))}>
+            {hasLock && (
+              <div class="field">
+                <label for="set-lock-cur">{tr.lockCurrent}</label>
+                <input id="set-lock-cur" type="password" value={cur} autocomplete="current-password"
+                  onInput={(e) => setCur(e.currentTarget.value)} />
+              </div>
+            )}
+            <div class="row">
+              <div class="field">
+                <label for="set-lock-new">{tr.lockNew}</label>
+                <input id="set-lock-new" type="password" value={pw1} autocomplete="new-password"
+                  onInput={(e) => setPw1(e.currentTarget.value)} />
+              </div>
+              <div class="field">
+                <label for="set-lock-again">{tr.lockConfirm}</label>
+                <input id="set-lock-again" type="password" value={pw2} autocomplete="new-password"
+                  onInput={(e) => setPw2(e.currentTarget.value)} />
+              </div>
+            </div>
+            <div class="actions">
+              {hasLock && (
+                <button type="button" disabled={lockBusy || !cur} onClick={() => void saveLock(true)}>{tr.lockRemove}</button>
+              )}
+              <button type="submit" class="primary" disabled={lockBusy || (hasLock && !cur)}>
+                {lockBusy ? tr.lockChecking : hasLock ? tr.lockChange : tr.lockSet}
+              </button>
+            </div>
+          </form>
+          <p class="note" role="status">{lockMsg}</p>
+          <p class="note">{tr.lockNote}{hasLock && ` ${tr.lockForgotNote}`}</p>
+        </section>
+      )}
 
       <section aria-labelledby="set-win">
         <h3 id="set-win">{tr.window}</h3>

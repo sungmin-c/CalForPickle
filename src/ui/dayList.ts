@@ -101,3 +101,36 @@ export function fitRows(bottoms: number[], avail: number, more = 24): number {
 export function clampLines(avail: number, lineHeight: number, more: number): number {
   return Math.max(1, Math.floor((avail - more - 2) / lineHeight));
 }
+
+/** Runs `fn` at once for the first `lead` calls of a burst (calls less than `ms` apart), and once `ms` after
+ *  the last call if the burst went past them. A pin toggle (window style, window, then the notice bar: up to three
+ *  changes) re-measures before paint; continuous resizing (window drag, the memo panel transition) measures at its
+ *  start and after it stops.
+ *  ponytail: a burst is counted, not classified; a discrete change of 4+ steps would show stale rows for `ms`. */
+export function settle(fn: () => void, ms: number, lead = 3): [call: () => void, cancel: () => void] {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  let n = 0;
+  const call = () => {
+    if (n++ < lead) fn();
+    clearTimeout(t);
+    t = setTimeout(() => {
+      if (n > lead) fn();
+      n = 0;
+    }, ms);
+  };
+  return [call, () => clearTimeout(t)];
+}
+
+/** The box a wheel turn of `dy` px should scroll: the nearest scrollable one from `el` up that can still move that way,
+ *  so a box at its end hands the wheel to the one around it, as the browser's own scroll chaining does.
+ *  `at` is where a box will be (a glide's target), `overflowY` its computed style. Within 1px counts as the end. */
+export function wheelTarget<T extends { parentElement: T | null; scrollHeight: number; clientHeight: number }>(
+  el: T | null, dy: number, at: (el: T) => number, overflowY: (el: T) => string,
+): T | null {
+  for (; el; el = el.parentElement) {
+    const oy = overflowY(el), max = el.scrollHeight - el.clientHeight;
+    if ((oy !== "auto" && oy !== "scroll") || max <= 0) continue;
+    if (dy > 0 ? at(el) < max - 1 : at(el) > 1) return el;
+  }
+  return null;
+}

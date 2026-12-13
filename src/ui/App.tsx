@@ -10,6 +10,7 @@ import { createSync, TASKS_PATH, tauriLocal, tauriRemote, type Remote, type Sync
 import { Calendar, calendarTitle, shift, type View } from "./Calendar";
 import { routineList } from "../recur";
 import { today } from "./dates";
+import { wheelTarget } from "./dayList";
 import { EventDialog, newEvent, TaskDialog } from "./Dialogs";
 import { Book, Check, Clock, Close, Merge, Next, Offline, Prev, Gear, Menu, Pin, Warn } from "./icons";
 import { fitsOnScreen, insideOneScreen, layoutKey, normalizeSettings, placementFor, type Rect, type Settings } from "./prefs";
@@ -259,14 +260,15 @@ export function App() {
       glideFrame = requestAnimationFrame(step);
     };
     const unWheel = listen<[number, number, number]>("desktop-wheel", ({ payload: [px, py, delta] }) => {
-      let el = document.elementFromPoint(px / devicePixelRatio, py / devicePixelRatio);
-      for (; el; el = el.parentElement) {
-        const oy = getComputedStyle(el).overflowY;
-        if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight) break;
-      }
-      el ??= document.scrollingElement;
-      if (!el) return;
       const dy = (-delta / 120) * 100;
+      const el =
+        wheelTarget(
+          document.elementFromPoint(px / devicePixelRatio, py / devicePixelRatio),
+          dy,
+          (e) => (glide?.el === e ? glide.to : e.scrollTop),
+          (e) => getComputedStyle(e).overflowY,
+        ) ?? document.scrollingElement;
+      if (!el) return;
       if (matchMedia("(prefers-reduced-motion: reduce)").matches) return el.scrollBy({ top: dy });
       if (glide && glide.el !== el) glide.el.scrollTop = glide.to; // pointer moved to another box: finish the old one
       const from = glide?.el === el ? glide.to : el.scrollTop;

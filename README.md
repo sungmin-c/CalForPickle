@@ -47,7 +47,8 @@ If the guide names you as the diary writer, set up a routine that writes the dia
 - **Double-click a day** (or Enter on it): that day's checklist. One line per item, Enter for the next line, Esc saves and leaves.
 - **"+N"** in a full day opens the same checklist with every line.
 - **Click an event** to edit or delete it. A repeating event asks before deleting every occurrence.
-- **Routine**: a new event (title and dates). Below it, every repeating routine; click one to edit it. Repeats are made by Pickle ("every Monday ...").
+- **Routine**: a new event (title and dates). Below it, every repeating routine; click one to edit it. Repeats are made by Pickle ("every Monday ..."). Each routine in the list can be hidden, edited or deleted, and a single day can be skipped and restored later.
+- **Book icon** (header): the diary window, read-only. Search by date (`12/5`, `2026-12-05`) or a word. Gear → **Diary password** asks for a password each time it opens. Diary files stay unencrypted so agents can read them; the password only keeps the window shut on this PC. Forgot it? Sign in to GitHub again from the diary window.
 - **☰** shows the memo panel (tasks without a day). **Gear**: language (한국어 / English; English shows US federal holidays, Korean shows Korean ones), GitHub connection, start with Windows, background opacity, keyboard shortcuts.
 - **Pin** (header, left of the gear): pinned, the calendar sits on the desktop under the icons, fixed in place; wherever no icon covers it, clicks work as usual (buttons, double-clicking a day, typing), while hovering and dragging don't. Spots covered by an icon don't respond, so place it on empty desktop. Unpinned, it is only for moving and resizing (no editing). The whole window must fit on one monitor to pin.
 - **×** hides to the tray. To quit, use the tray icon menu → Quit (it pushes pending edits first).
@@ -69,15 +70,15 @@ The window is a WebView2 page, so most memory sits in the WebView2 child process
 | Place | What |
 |---|---|
 | This code repo | App code only. No user data, tokens or machine paths |
-| Your private data repo | Events, tasks, `AGENT_GUIDE.md`, `upcoming.json` |
-| `%APPDATA%\CalForPickle` | Local copy, window settings, sync state |
-| Windows Credential Manager | The GitHub token (`CalForPickle` / `github-pat`) |
+| Your private data repo | Events, tasks, `AGENT_GUIDE.md`, `upcoming.json`, `diary/` |
+| `%APPDATA%\CalForPickle` | Local copy, window settings, sync state, diary password hash (`diary-lock.json`) |
+| Windows Credential Manager | The GitHub token (`CalForPickle` / `github-pat`) and its refresh token for automatic renewal (`github-refresh`) |
 
 ### Security
 
 - The GitHub token is stored only in Windows Credential Manager. It is never returned to the UI or written to a file.
 - The app refuses to connect to a public repo, and re-checks that the repo is private.
-- The UI can only read and write the files the app syncs (`data/tasks.json`, `data/events/YYYY-MM.json`, `AGENT_GUIDE.md`, `upcoming.json`), so a compromised page cannot touch e.g. `.github/workflows/`.
+- The UI can only read and write the files the app syncs (`data/tasks.json`, `data/events/YYYY-MM.json`, `AGENT_GUIDE.md`, `upcoming.json`, plus read-only `diary/YYYY/MM-DD.md`), so a compromised page cannot touch e.g. `.github/workflows/`.
 - Content-Security-Policy `default-src 'self'`; the webview has no network access of its own.
 - "Connect with GitHub" grants the OAuth `repo` scope (all your repositories). For the narrowest access, use a fine-grained token limited to the one data repo (Contents: read and write) instead.
 - The installer is not code-signed (see Install). Report vulnerabilities privately via the repo's **Security** tab → **Report a vulnerability**, not as a public issue.

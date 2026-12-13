@@ -163,10 +163,16 @@ pub struct Connected {
 }
 
 /// Finds `{login}/{name}` for a fresh OAuth token, creating it private when missing. A public one is refused.
+/// The account the token belongs to.
+pub async fn login(token: &str) -> Result<String, String> {
+    let user: UserIn = json_or_err(send_with(CLIENT.get("https://api.github.com/user"), JSON_ACCEPT, token).await?).await?;
+    Ok(user.login)
+}
+
 pub async fn ensure_repo(token: &str, name: &str) -> Result<Connected, String> {
     let get = |u: String| send_with(CLIENT.get(u), JSON_ACCEPT, token);
-    let user: UserIn = json_or_err(get("https://api.github.com/user".into()).await?).await?;
-    let res = get(repo_url(&user.login, name)?).await?;
+    let owner = login(token).await?;
+    let res = get(repo_url(&owner, name)?).await?;
     let created = res.status() == StatusCode::NOT_FOUND;
     let repo: RepoIn = if created {
         let body = json!({ "name": name, "private": true, "description": "CalForPickle calendar data" });
@@ -177,7 +183,7 @@ pub async fn ensure_repo(token: &str, name: &str) -> Result<Connected, String> {
     if !repo.private {
         return Err("public_repo".into());
     }
-    Ok(Connected { owner: user.login, repo: name.into(), created })
+    Ok(Connected { owner, repo: name.into(), created })
 }
 
 /// Decodes the Contents API response; over-1MB files (encoding "none", empty content) come from `raw` instead.

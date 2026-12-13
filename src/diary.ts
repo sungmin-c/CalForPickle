@@ -32,3 +32,24 @@ export function parseDiary(md: string): Block[] {
   }
   return out;
 }
+
+/** The words a reader sees (front matter dropped), for search. */
+export const diaryText = (md: string) => parseDiary(md).map((b) => (b.kind === "ul" ? b.items.join("\n") : b.text)).join("\n");
+
+/** `text` cut around each case-insensitive match of the search word, for highlighting: odd indexes are matches. */
+export function splitMatches(text: string, q: string): string[] {
+  const s = q.trim();
+  return s ? text.split(new RegExp(`(${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "giu")) : [text];
+}
+
+/** Does the search box match this entry? Case ignored. A date matches as typed ("12/5", "12.05.", "2026-12-05",
+ *  "12월 5일", "12월") or as part of the shown long date; a word matches the body once it is loaded. */
+export function matchDiary(q: string, date: string, long: string, body?: string): boolean {
+  const s = q.trim().toLowerCase();
+  if (!s) return true;
+  const [y, m, d] = date.split("-").map(Number);
+  const md =
+    /^(?:(\d{4})[-./]\s*)?(\d{1,2})[-./]\s*(\d{1,2})\.?$/.exec(s) ?? /^(?:(\d{4})년\s*)?(\d{1,2})월(?:\s*(\d{1,2})일?)?$/.exec(s);
+  const byDate = !!md && (!md[1] || +md[1] === y) && +md[2] === m && (!md[3] || +md[3] === d);
+  return byDate || date.includes(s) || long.toLowerCase().includes(s) || !!body?.toLowerCase().includes(s);
+}

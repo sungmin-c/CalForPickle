@@ -5,7 +5,7 @@ import { holidayName, usHolidayName } from "../holidays";
 import { lang, tr, type Title } from "../i18n";
 import { expand } from "../recur";
 import { addDays, addMonths, byTime, monthDays, onDay, timeLabel, weekDays } from "./dates";
-import { clampLines, commitDay, dayList, fitRows, reflow, toggleDone, type Draft } from "./dayList";
+import { clampLines, commitDay, dayList, fitRows, reflow, settle, toggleDone, type Draft } from "./dayList";
 import { Modal } from "./Dialogs";
 import { Dot } from "./icons";
 import { memoBox } from "./memoBox";
@@ -101,16 +101,14 @@ export function Calendar(p: {
     setFit(next);
   });
   useEffect(() => {
-    // Resizing fires every frame (window drag, the memo panel's 0.2s grid transition): re-measure once it stops.
-    let t: ReturnType<typeof setTimeout> | undefined;
-    const ro = new ResizeObserver(() => {
-      clearTimeout(t);
-      t = setTimeout(() => setFit(null), 100);
-    });
+    // Resizing fires every frame (window drag, the memo panel's 0.2s grid transition): settle() re-measures
+    // at the start and once it stops; a pin toggle's few changes (window, notice bar) re-measure before paint.
+    const [remeasure, cancel] = settle(() => setFit(null), 100);
+    const ro = new ResizeObserver(remeasure);
     ro.observe(grid.current!);
     return () => {
       ro.disconnect();
-      clearTimeout(t);
+      cancel();
     };
   }, []);
 

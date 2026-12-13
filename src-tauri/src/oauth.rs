@@ -117,6 +117,22 @@ fn poll_step(v: &Value, interval: u64) -> Poll {
 /// so a login that ends on a public repo leaves the previous connection untouched.
 #[tauri::command]
 pub async fn gh_device_finish() -> Result<github::Connected, String> {
+    let (token, refresh_token) = approved().await?;
+    let c = github::ensure_repo(&token, DATA_REPO).await?;
+    secret::store(&token, refresh_token.as_deref())?;
+    Ok(c)
+}
+
+/// A forgotten diary password: the person must sign in as `owner`, the account that holds the diary repo.
+/// The token only reads the login: it is never stored and creates nothing, so another account changes no connection.
+#[tauri::command]
+pub async fn gh_device_verify(owner: String) -> Result<(), String> {
+    let (token, _) = approved().await?;
+    if github::login(&token).await?.eq_ignore_ascii_case(&owner) { Ok(()) } else { Err("other_account".into()) }
+}
+
+/// Polls the pending device flow until the user approves: access token and refresh token.
+async fn approved() -> Result<(String, Option<String>), String> {
     let (code, mut interval, deadline) = {
         let p = PENDING.lock().unwrap();
         let p = p.as_ref().ok_or("cancelled")?;
@@ -144,9 +160,7 @@ pub async fn gh_device_finish() -> Result<github::Connected, String> {
     if current() {
         gh_device_cancel();
     }
-    let c = github::ensure_repo(&token, DATA_REPO).await?;
-    secret::store(&token, refresh_token.as_deref())?;
-    Ok(c)
+    Ok((token, refresh_token))
 }
 
 /// A refresh token works once, so only one caller may spend it.

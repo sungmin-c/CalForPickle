@@ -47,7 +47,8 @@ commit 메시지는 네 이름으로 시작해 줘 (예: "Pickle: add 치과 예
 - **날짜 칸 더블클릭**(또는 그 칸에서 Enter): 그날 체크리스트. 한 줄에 하나, Enter로 다음 줄, Esc로 저장하고 나간다.
 - 칸이 차면 보이는 **"+N개"**를 누르면 같은 체크리스트가 전부 열린다.
 - **일정을 누르면** 편집·삭제. 반복 일정은 모든 회차를 지우기 전에 한 번 더 묻는다.
-- **루틴**: 새 일정(제목과 날짜). 그 아래에 반복 루틴 목록이 있고, 누르면 편집 창이 열린다. 반복은 Pickle에게 부탁해 만든다("매주 월요일 ...").
+- **루틴**: 새 일정(제목과 날짜). 그 아래에 반복 루틴 목록이 있고, 누르면 편집 창이 열린다. 반복은 Pickle에게 부탁해 만든다("매주 월요일 ..."). 목록의 루틴은 숨기기·수정·삭제할 수 있고, 하루만 건너뛰었다가 나중에 되살릴 수 있다.
+- **책 icon**(머리줄): 일기 창(읽기 전용). 날짜(`12/5`, `2026-12-05`)나 단어로 검색한다. 톱니바퀴 → **일기 비밀번호**를 정하면 창을 열 때마다 묻는다. 일기 파일은 AI agent가 읽어야 해서 암호화하지 않고, 비밀번호는 이 PC에서 창을 여는 것만 막는다. 잊었다면 일기 창에서 GitHub에 다시 로그인해 지운다.
 - **☰**: 메모 패널(날짜 없는 할 일). **톱니바퀴**: 언어(한국어 / English, English는 미국 연방 공휴일, 한국어는 한국 공휴일), GitHub 연결, Windows 시작 시 실행, 배경 불투명도, 단축키.
 - **핀**(머리줄, 톱니바퀴 왼쪽): 켜면 바탕화면 아이콘 뒤에 자리가 고정된다. 아이콘이 없는 자리는 평소처럼 누를 수 있다(버튼, 날짜 더블클릭, 입력). 마우스를 올렸을 때의 표시와 끌기는 안 된다. 아이콘과 겹친 자리는 눌리지 않으니 빈 바탕화면에 두자. 끄면 옮기기와 크기 조절만 된다(편집 안 됨). 창 전체가 한 모니터 안에 있어야 고정된다.
 - **×**는 트레이로 숨긴다. 끝내려면 트레이 아이콘 메뉴 → 종료(올리지 않은 변경을 먼저 올린다).
@@ -69,15 +70,15 @@ Windows 11, v0.1.1, 대기 상태, 2026-11-25 측정.
 | 위치 | 내용 |
 |---|---|
 | 이 코드 저장소 | 앱 코드만. 사용자 데이터·토큰·PC 경로 없음 |
-| 내 private 데이터 저장소 | 일정, 할 일, `AGENT_GUIDE.md`, `upcoming.json` |
-| `%APPDATA%\CalForPickle` | 로컬 사본, 창 설정, 동기화 상태 |
-| Windows 자격 증명 관리자 | GitHub 토큰(`CalForPickle` / `github-pat`) |
+| 내 private 데이터 저장소 | 일정, 할 일, `AGENT_GUIDE.md`, `upcoming.json`, `diary/` |
+| `%APPDATA%\CalForPickle` | 로컬 사본, 창 설정, 동기화 상태, 일기 비밀번호 hash(`diary-lock.json`) |
+| Windows 자격 증명 관리자 | GitHub 토큰(`CalForPickle` / `github-pat`)과 자동 갱신용 refresh token(`github-refresh`) |
 
 ### 보안
 
 - GitHub 토큰은 Windows 자격 증명 관리자에만 저장된다. UI로 돌려주거나 파일에 쓰지 않는다.
 - public 저장소에는 연결을 거부하고, private인지 주기적으로 다시 확인한다.
-- UI는 앱이 동기화하는 파일(`data/tasks.json`, `data/events/YYYY-MM.json`, `AGENT_GUIDE.md`, `upcoming.json`)만 읽고 쓸 수 있어서, 화면이 뚫려도 `.github/workflows/` 같은 곳은 건드릴 수 없다.
+- UI는 앱이 동기화하는 파일(`data/tasks.json`, `data/events/YYYY-MM.json`, `AGENT_GUIDE.md`, `upcoming.json`)만 읽고 쓰고 `diary/YYYY/MM-DD.md`는 읽기만 할 수 있어서, 화면이 뚫려도 `.github/workflows/` 같은 곳은 건드릴 수 없다.
 - Content-Security-Policy `default-src 'self'`: 웹뷰가 직접 네트워크에 나가지 못한다.
 - "GitHub로 연결"은 OAuth `repo` 권한(내 모든 저장소)을 받는다. 권한을 가장 좁히려면 데이터 저장소 하나로 제한한 fine-grained 토큰(Contents: 읽기·쓰기)을 쓴다.
 - 설치본은 코드 서명이 없다(설치 항목 참고). 취약점은 공개 issue 대신 저장소의 **Security** 탭 → **Report a vulnerability**로 비공개 제보해 달라.
