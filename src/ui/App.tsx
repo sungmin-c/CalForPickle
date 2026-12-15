@@ -3,6 +3,7 @@ import { emitTo, listen } from "@tauri-apps/api/event";
 import { PhysicalPosition, PhysicalSize } from "@tauri-apps/api/dpi";
 import { availableMonitors, getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { setTheme } from "@tauri-apps/api/app";
 import { setLang, tr, type Lang } from "../i18n";
 import type { Event, Task } from "../model";
 import { agentGuide, DEFAULT_DIARY_WRITER, GUIDE_PATH } from "../agentGuide";
@@ -175,6 +176,7 @@ export function App() {
     (async () => {
       const s = normalizeSettings(await tauriLocal.read(SETTINGS_PATH));
       applyLang(s.lang);
+      setTheme(s.theme ?? null).catch(console.error);
       prefs.current = s;
       setSettings(s);
       // Engine first (local files only, no network): the window then appears with the calendar, not the loading line.
@@ -454,6 +456,10 @@ export function App() {
           onDiaryWriter={async (w) => {
             await saveSettings({ diaryWriter: w });
             if (live) await syncNow(); // the guide in the repo names the writer: agents see the change right away
+          }}
+          onTheme={(t) => {
+            setTheme(t ?? null).catch(console.error);
+            void saveSettings({ theme: t });
           }}
           onLang={(l) => {
             applyLang(l);

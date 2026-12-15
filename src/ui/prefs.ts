@@ -16,6 +16,8 @@ export interface Settings {
   autostart: boolean;
   /** Screen language; also picks the holidays (ko: Korean, en: US federal). */
   lang: Lang;
+  /** Light or dark for every window (app.setTheme turns prefers-color-scheme). Missing: follow Windows. */
+  theme?: "light" | "dark";
   /** Window background opacity in percent, MIN_OPACITY..100. */
   opacity: number;
   /** The first-run note about autostart was dismissed. */
@@ -71,6 +73,7 @@ export function normalizeSettings(raw: string | null): Settings {
       ? Math.min(100, Math.max(MIN_OPACITY, Math.round(o.opacity)))
       : 100,
   };
+  if (o.theme === "light" || o.theme === "dark") s.theme = o.theme;
   if (o.introSeen === true) s.introSeen = true;
   if (o.memoOpen === true) s.memoOpen = true;
   if (o.cellPopover === true) s.cellPopover = true;

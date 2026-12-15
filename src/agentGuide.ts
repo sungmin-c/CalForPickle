@@ -1,7 +1,7 @@
 import type { Lang } from "./i18n";
 
 export const GUIDE_PATH = "AGENT_GUIDE.md";
-const MARKER = "<!-- agent-guide v12 -->";
+const MARKER = "<!-- agent-guide v14 -->";
 export const DEFAULT_DIARY_WRITER = "Pickle";
 
 /** The repo guide is app-owned: any difference from what this app would write (old version, other diary writer) is rewritten. */
@@ -26,6 +26,8 @@ data/events/YYYY-MM.json  events, in the month file of the date written in \`sta
 data/tasks.json           tasks
 upcoming.json             summary the app regenerates (do not edit)
 diary/YYYY/MM-DD.md       daily diary (section 8)
+diary/YYYY/MM-DD.json     photo places on that day's page (the app's; do not edit)
+diary/YYYY/MM-DD/*.jpg    photos the user added to that day (do not edit or delete)
 \`\`\`
 
 Always write times with an offset. Write new items in the offset of the user's PC timezone (Seoul \`+09:00\`, New York in winter \`-05:00\`). The user's timezone is the offset of \`generatedAt\` in \`upcoming.json\`. When changing an existing item, keep its offset and \`tz\`.
@@ -126,11 +128,15 @@ Do not edit. A summary of the next 14 days of events and open tasks; a repeating
 
 ## 8. Diary
 
-- Diary writer: **${o.diaryWriter}**. Only that agent writes or changes diary files; every other agent only reads them. The user picks the writer in the app's settings.
+- Diary writer: **${o.diaryWriter}**. Only that agent writes diary files; every other agent only reads them. The user picks the writer in the app's settings.
+- The user also writes in these files from the app, and may rewrite any of it, your part included.
 - Language: ${DIARY_LANG[o.lang]}.
 - One file per day: \`diary/YYYY/MM-DD.md\`, the user's local date.
-- The writer runs a daily routine at 23:00 in the user's timezone: write today's file, and also any missing file of the previous 7 days. Never overwrite an existing file unless the user asks. The user sets up this routine in the writer agent's own app.
+- The writer runs a daily routine at 23:00 in the user's timezone: write today's file, and also any missing file of the previous 7 days. The user sets up this routine in the writer agent's own app.
+- Append only. If today's file already exists, add your sections at its end after one blank line, without front matter: never change, move or remove text that is there, unless the user asks. Append once a day: if your sections are already in the file, leave it. A missing day of the previous 7 days means no file at all.
+- Send the \`sha\` you read with the file. On a conflict (409), read the file again and append to its new text.
 - Gather, for that day: its events (occurrences of repeating ones too) and tasks with that \`due\` and their status; the news and issues the writer researched that day (its own briefing routines); the user's own notes in those items. Write only what these sources show. Leave out a section with nothing in it.
+- Write tasks as checkboxes, \`- [x]\` done and \`- [ ]\` not done; the user ticks them in the app.
 - Never put passwords, tokens, account or card numbers in a diary.
 - Keep it light. Template:
 
@@ -142,6 +148,8 @@ sources: [calendar, news]
 ---
 ## Done today
 - 17:00 Meeting · Gangnam Stn exit 2
+- [x] Submit the report
+- [ ] Call the dentist
 
 ## Issues
 - (news and issues of the day, one line each)

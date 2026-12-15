@@ -317,14 +317,63 @@ dialog section.routines { margin: 16px 0 0; padding: 16px 0 0; border-bottom: 0;
 .diary .unlock, .diary.solo .device { display: grid; gap: 8px; width: min(360px, 100%); }
 .diary nav button { width: 100%; text-align: left; border: 0; white-space: normal; font-variant-numeric: tabular-nums; }
 .diary nav button[aria-current] { background: var(--tone); font-weight: 650; box-shadow: inset 0 0 0 1px var(--strong); }
-.diary article { overflow-y: auto; padding: 24px 32px 48px; overflow-wrap: anywhere; }
+/* Lined paper: one long sheet per day. Every line-height and vertical margin is a multiple of --rule so text
+   sits on the lines; background-attachment: local makes the lines scroll with the text. */
+.diary article {
+  --rule: 28px; --paper: #fdfbf4; --ink-line: #c6d8ec; --margin-line: #eeb3aa;
+  overflow-y: auto; padding: var(--rule) 56px calc(var(--rule) * 2) 64px; overflow-wrap: anywhere; /* right: room for .diary-gear */
+  font-size: 15px; line-height: var(--rule);
+  background:
+    linear-gradient(to right, transparent 46px, var(--margin-line) 46px 48px, transparent 48px),
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--rule) - 1px), var(--ink-line) calc(var(--rule) - 1px) var(--rule)),
+    var(--paper);
+  background-attachment: local;
+}
+@media (prefers-color-scheme: dark) {
+  .diary article { --paper: #1c1b19; --ink-line: #283a52; --margin-line: #5c2c27; }
+}
+.diary-gear { position: fixed; top: 12px; right: 12px; }
 .diary article > * { max-width: 65ch; }
 .diary article:focus-visible { outline-offset: -2px; }
-.diary h1 { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; margin-bottom: 8px; }
-.diary h2 { font-size: 16px; font-weight: 650; margin: 24px 0 8px; }
-.diary h3, .diary h4, .diary h5, .diary h6 { font-size: 14px; font-weight: 650; margin: 16px 0 4px; }
-.diary article p { margin: 0 0 8px; white-space: pre-line; }
-.diary article ul { list-style: disc; padding-left: 20px; margin: 0 0 8px; white-space: pre-line; }
+.diary h1 { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; line-height: var(--rule); margin: 0 0 var(--rule); }
+.diary article h2 { font-size: 16px; font-weight: 650; line-height: var(--rule); margin: var(--rule) 0 0; }
+.diary article :is(h3, h4, h5, h6) { font-size: 15px; font-weight: 650; line-height: var(--rule); margin: var(--rule) 0 0; }
+.diary article p { margin: 0 0 var(--rule); white-space: pre-line; }
+.diary article ul { list-style: disc; padding-left: 20px; margin: 0 0 var(--rule); white-space: pre-line; }
+.diary article li.check { list-style: none; margin-left: -20px; }
+.diary article li.check input { margin: 0 8px 0 0; vertical-align: -2px; cursor: pointer; }
+.diary .day-head { display: flex; align-items: center; gap: 12px; height: var(--rule); margin: 0 0 var(--rule); }
+.diary .day-head h1 { margin: 0; }
+.diary .day-head .note { flex: 1; margin: 0; line-height: var(--rule); }
+.diary .conflict { margin: 0 0 var(--rule); }
+.diary .conflict .actions { min-height: calc(var(--rule) * 2); align-items: center; margin: 0; } /* buttons are taller than one line */
+/* Writing on the paper itself: no box, the caret marks focus; field-sizing grows it with the text so lines stay put. */
+.diary article .write {
+  display: block; width: 100%; min-height: calc(var(--rule) * 6); field-sizing: content; resize: none;
+  margin: 0; padding: 0; border: 0; outline: none; background: transparent; color: inherit; font: inherit; line-height: var(--rule);
+}
+/* Photos sit over the paper anywhere on the page (DiaryPhotos.tsx); the page box is the full width, its text keeps 65ch. */
+.diary article > .page { position: relative; max-width: none; }
+.diary article .page > :not(.photo) { max-width: 65ch; }
+.diary .photo {
+  position: absolute; margin: 0; padding: 6px; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
+  cursor: grab; touch-action: none; user-select: none;
+}
+.diary .photo:active { cursor: grabbing; }
+.diary .photo img { display: block; width: 100%; height: auto; }
+.diary .photo .photo-wait { aspect-ratio: 4 / 3; background: var(--tone); }
+.diary .photo[data-picked] { outline: 2px solid var(--strong); outline-offset: 2px; z-index: 1; } /* the one being handled comes to the front */
+.diary .photo:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
+.diary .photo .photo-x { position: absolute; top: -14px; right: -14px; background: var(--bg); border-radius: 50%; }
+.diary .photo .photo-size {
+  position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; border-radius: 3px;
+  background: var(--strong); border: 2px solid var(--bg); cursor: nwse-resize;
+}
+.diary nav summary { padding: 6px 8px; cursor: pointer; font-weight: 650; border-radius: 4px; }
+.diary nav summary:hover { background: var(--tone); }
+.diary nav details.month { padding-left: 12px; }
+.diary nav details.month summary { font-weight: 500; color: var(--muted); }
+
 
 /* Narrow windows: the panel stays on the right and narrows with the window; nothing stacks or scrolls the body. */
 @media (max-width: 760px) {

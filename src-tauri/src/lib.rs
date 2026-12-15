@@ -31,6 +31,8 @@ async fn diary_show(app: AppHandle, title: String) -> Result<(), String> {
             .inner_size(900.0, 640.0)
             .min_inner_size(480.0, 360.0)
             .center()
+            .disable_drag_drop_handler() // lets photos be dropped on the page (HTML5 drop); Tauri's own handler would take them
+
             .build()
             .map_err(|e| e.to_string())?;
     }
@@ -121,6 +123,9 @@ pub fn run() {
             github::gh_private,
             github::gh_list,
             github::gh_put,
+            github::gh_get_photo,
+            github::gh_put_photo,
+            github::gh_delete_photo,
             oauth::gh_device_start,
             oauth::gh_device_open,
             oauth::gh_device_cancel,

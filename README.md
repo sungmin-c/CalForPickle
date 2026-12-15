@@ -40,7 +40,7 @@ Start every commit message with your name (e.g. "Pickle: add dentist appointment
 If the guide names you as the diary writer, set up a routine that writes the diary every night at 23:00 in my timezone, as section 8 of the guide says.
 ```
 
-6. **Daily diary.** Gear icon → **AI agents** → **Diary writer** (Pickle by default). Only that agent writes `diary/YYYY/MM-DD.md` each night from the day's events and the issues it researched. The diary follows the app's language.
+6. **Daily diary.** Gear icon → **AI agents** → **Diary writer** (Pickle by default). Only that agent writes `diary/YYYY/MM-DD.md` each night from the day's events and the issues it researched, appending below anything you already wrote that day. The diary follows the app's language.
 
 ### Using it
 
@@ -48,7 +48,7 @@ If the guide names you as the diary writer, set up a routine that writes the dia
 - **"+N"** in a full day opens the same checklist with every line.
 - **Click an event** to edit or delete it. A repeating event asks before deleting every occurrence.
 - **Routine**: a new event (title and dates). Below it, every repeating routine; click one to edit it. Repeats are made by Pickle ("every Monday ..."). Each routine in the list can be hidden, edited or deleted, and a single day can be skipped and restored later.
-- **Book icon** (header): the diary window, read-only. Search by date (`12/5`, `2026-12-05`) or a word. Gear → **Diary password** asks for a password each time it opens. Diary files stay unencrypted so agents can read them; the password only keeps the window shut on this PC. Forgot it? Sign in to GitHub again from the diary window.
+- **Book icon** (header): the diary window. Write on the lined page; it saves as you type. Changing text already saved asks for the diary password; ticking a checkbox does not. Put photos anywhere on the page with **Add photo**, drag and drop, or paste (Ctrl+V); drag to move, drag the corner to resize, × to delete (also from the repo). Before upload each photo is redrawn, which drops its location and camera data (EXIF), with the long side cut to 1600px. Search by date (`12/5`, `2026-12-05`) or a word. Gear → **Diary password** asks for a password each time it opens. Diary files stay unencrypted so agents can read them; the password only keeps the window shut on this PC. Forgot it? Sign in to GitHub again from the diary window.
 - **☰** shows the memo panel (tasks without a day). **Gear**: language (한국어 / English; English shows US federal holidays, Korean shows Korean ones), GitHub connection, start with Windows, background opacity, keyboard shortcuts.
 - **Pin** (header, left of the gear): pinned, the calendar sits on the desktop under the icons, fixed in place; wherever no icon covers it, clicks work as usual (buttons, double-clicking a day, typing), while hovering and dragging don't. Spots covered by an icon don't respond, so place it on empty desktop. Unpinned, it is only for moving and resizing (no editing). The whole window must fit on one monitor to pin.
 - **×** hides to the tray. To quit, use the tray icon menu → Quit (it pushes pending edits first).
@@ -78,7 +78,7 @@ The window is a WebView2 page, so most memory sits in the WebView2 child process
 
 - The GitHub token is stored only in Windows Credential Manager. It is never returned to the UI or written to a file.
 - The app refuses to connect to a public repo, and re-checks that the repo is private.
-- The UI can only read and write the files the app syncs (`data/tasks.json`, `data/events/YYYY-MM.json`, `AGENT_GUIDE.md`, `upcoming.json`, plus read-only `diary/YYYY/MM-DD.md`), so a compromised page cannot touch e.g. `.github/workflows/`.
+- The UI can only read and write the files the app syncs (`data/tasks.json`, `data/events/YYYY-MM.json`, `AGENT_GUIDE.md`, `upcoming.json`, plus `diary/YYYY/MM-DD.md` and the diary photos `diary/YYYY/MM-DD.json`, `diary/YYYY/MM-DD/*.jpg`), so a compromised page cannot touch e.g. `.github/workflows/`.
 - Content-Security-Policy `default-src 'self'`; the webview has no network access of its own.
 - "Connect with GitHub" grants the OAuth `repo` scope (all your repositories). For the narrowest access, use a fine-grained token limited to the one data repo (Contents: read and write) instead.
 - The installer is not code-signed (see Install). Report vulnerabilities privately via the repo's **Security** tab → **Report a vulnerability**, not as a public issue.

@@ -1,7 +1,7 @@
 // @ts-expect-error no @types/node (same as prefs.test.ts)
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { checkLock, LOCK_FILE, makeLock, parseLock } from "../src/diaryLock";
+import { checkLock, LOCK_FILE, makeLock, mustAsk, parseLock } from "../src/diaryLock";
 
 const FAST = 1000; // the real count (600,000) takes a second per call
 
@@ -36,6 +36,21 @@ describe("diary password", () => {
     expect(parseLock(JSON.stringify(lock))).toEqual(lock);
     for (const t of [null, "", "null\n", "{}", "[1]", "not json", '{"salt":"a","hash":"b","iter":"9"}'])
       expect(parseLock(t), String(t)).toBeNull();
+  });
+
+  it("asks every time, or once a day when set so", () => {
+    const base = { salt: "s", hash: "h", iter: 1 };
+    expect(mustAsk(base, "2026-12-14")).toBe(true);
+    expect(mustAsk({ ...base, openedOn: "2026-12-14" }, "2026-12-14")).toBe(true); // "always" ignores openedOn
+    expect(mustAsk({ ...base, ask: "daily" }, "2026-12-14")).toBe(true);
+    expect(mustAsk({ ...base, ask: "daily", openedOn: "2026-12-13" }, "2026-12-14")).toBe(true);
+    expect(mustAsk({ ...base, ask: "daily", openedOn: "2026-12-14" }, "2026-12-14")).toBe(false);
+  });
+
+  it("keeps the daily setting and the day it was opened; drops anything else", () => {
+    const daily = { salt: "s", hash: "h", iter: 1, ask: "daily", openedOn: "2026-12-14" };
+    expect(parseLock(JSON.stringify(daily))).toEqual(daily);
+    expect(parseLock(JSON.stringify({ ...daily, ask: "weekly", openedOn: 5 }))).toEqual({ salt: "s", hash: "h", iter: 1 });
   });
 
   // Word search loads every diary body: they stay in memory, the diary window writes only the lock file.

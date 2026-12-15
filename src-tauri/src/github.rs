@@ -44,15 +44,27 @@ fn allowed_file(p: &str) -> Result<&str, String> {
     if ok { Ok(p) } else { Err(format!("invalid path: {p}")) }
 }
 
-/// diary/YYYY/MM-DD.md (AGENT_GUIDE.md section 8) can be read, never written: gh_put stays on allowed_file.
-fn readable_file(p: &str) -> Result<&str, String> {
+/// "diary/YYYY/MM-DD", one diary day.
+fn is_day(p: &str) -> bool {
     let two = |s: &str, max: u8| s.len() == 2 && s.bytes().all(|c| c.is_ascii_digit()) && matches!(s.parse::<u8>(), Ok(n) if n >= 1 && n <= max);
-    let diary = p
-        .strip_prefix("diary/")
-        .and_then(|f| f.strip_suffix(".md"))
+    p.strip_prefix("diary/")
         .and_then(|f| f.split_once('/'))
-        .is_some_and(|(y, day)| is_year(y) && day.split_once('-').is_some_and(|(m, d)| two(m, 12) && two(d, 31)));
+        .is_some_and(|(y, day)| is_year(y) && day.split_once('-').is_some_and(|(m, d)| two(m, 12) && two(d, 31)))
+}
+
+/// The app files plus diary/YYYY/MM-DD.md (AGENT_GUIDE.md section 8) and the day's photo places (.json),
+/// which the diary window reads and writes.
+fn repo_file(p: &str) -> Result<&str, String> {
+    let diary = p.strip_suffix(".md").or_else(|| p.strip_suffix(".json")).is_some_and(is_day);
     if diary { Ok(p) } else { allowed_file(p) }
+}
+
+/// A diary photo: diary/YYYY/MM-DD/<1-32 of a-z0-9>.jpg, the name the diary window gives it.
+fn photo_file(p: &str) -> Result<&str, String> {
+    let ok = p.strip_suffix(".jpg").and_then(|f| f.rsplit_once('/')).is_some_and(|(day, id)| {
+        is_day(day) && (1..=32).contains(&id.len()) && id.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+    });
+    if ok { Ok(p) } else { Err(format!("invalid path: {p}")) }
 }
 
 fn is_year(y: &str) -> bool {
@@ -205,7 +217,7 @@ where
 /// None on 404 (file or repo content absent).
 #[tauri::command]
 pub async fn gh_get(owner: String, repo: String, path: String) -> Result<Option<FileOut>, String> {
-    let u = url(&owner, &repo, readable_file(&path)?)?;
+    let u = url(&owner, &repo, repo_file(&path)?)?;
     let res = send(CLIENT.get(&u)).await?;
     if res.status() == StatusCode::NOT_FOUND {
         return Ok(None);
@@ -277,7 +289,7 @@ pub async fn gh_put(
     text: String,
     sha: Option<String>,
 ) -> Result<PutOut, String> {
-    let u = url(&owner, &repo, allowed_file(&path)?)?;
+    let u = url(&owner, &repo, repo_file(&path)?)?;
     let mut body = Map::new();
     body.insert("message".into(), json!(format!("CalForPickle: update {path}")));
     body.insert("content".into(), json!(STANDARD.encode(text)));
@@ -295,6 +307,48 @@ pub async fn gh_put(
     }
     let r: PutIn = json_or_err(res).await?;
     Ok(PutOut::Ok { sha: r.content.sha })
+}
+
+/// A diary photo as base64 (raw bytes, any size); None on 404.
+#[tauri::command]
+pub async fn gh_get_photo(owner: String, repo: String, path: String) -> Result<Option<String>, String> {
+    let res = send_accept(CLIENT.get(url(&owner, &repo, photo_file(&path)?)?), RAW).await?;
+    if res.status() == StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+    if !res.status().is_success() {
+        return Err(err_of(res).await);
+    }
+    Ok(Some(STANDARD.encode(res.bytes().await.map_err(|e| e.without_url().to_string())?)))
+}
+
+/// Adds a new photo (`data` is the JPEG as base64). Names are random, so it never replaces one.
+#[tauri::command]
+pub async fn gh_put_photo(owner: String, repo: String, path: String, data: String) -> Result<String, String> {
+    let u = url(&owner, &repo, photo_file(&path)?)?;
+    let body = json!({ "message": format!("CalForPickle: add {path}"), "content": data });
+    let r: PutIn = json_or_err(send(CLIENT.put(u).json(&body)).await?).await?;
+    Ok(r.content.sha)
+}
+
+/// What the diary window may delete: a photo, or a day's places file once its last photo is gone. Never the text.
+fn deletable(p: &str) -> Result<&str, String> {
+    if p.strip_suffix(".json").is_some_and(is_day) { Ok(p) } else { photo_file(p) }
+}
+
+/// Removes a photo, or a day's emptied places file, from the repo (its history keeps it, like any git file).
+/// Already gone is fine.
+#[tauri::command]
+pub async fn gh_delete_photo(owner: String, repo: String, path: String) -> Result<(), String> {
+    let u = url(&owner, &repo, deletable(&path)?)?;
+    let res = send(CLIENT.get(&u)).await?;
+    if res.status() == StatusCode::NOT_FOUND {
+        return Ok(());
+    }
+    let f: ShaIn = json_or_err(res).await?;
+    let body = json!({ "message": format!("CalForPickle: delete {path}"), "sha": f.sha });
+    let res = send(CLIENT.delete(u).json(&body)).await?;
+    if res.status().is_success() || res.status() == StatusCode::NOT_FOUND { Ok(()) } else { Err(err_of(res).await) }
 }
 
 #[cfg(test)]
@@ -341,15 +395,14 @@ mod tests {
     }
 
     #[test]
-    fn diary_is_read_only() {
+    fn diary_days_are_allowed() {
         let day = "diary/2026/12-11.md";
-        assert_eq!(readable_file(day), Ok(day));
-        assert_eq!(readable_file("data/tasks.json"), Ok("data/tasks.json"));
-        assert!(allowed_file(day).is_err()); // gh_put goes through this one
+        assert_eq!(repo_file(day), Ok(day));
+        assert_eq!(repo_file("data/tasks.json"), Ok("data/tasks.json"));
         for p in ["diary/2026/13-01.md", "diary/2026/12-32.md", "diary/2026/12-00.md", "diary/2026/1-1.md", "diary/26/12-11.md",
             "diary/2026/12-11.txt", "diary/2026/x/12-11.md", "diary/12-11.md", "diary/2026", "README.md", ".github/workflows/x.yml"]
         {
-            assert!(readable_file(p).is_err(), "{p}");
+            assert!(repo_file(p).is_err(), "{p}");
         }
         for p in ["diary", "diary/2026"] {
             assert_eq!(allowed_dir(p), Ok(p), "{p}");
@@ -358,8 +411,37 @@ mod tests {
             assert!(allowed_dir(p).is_err(), "{p}");
         }
         use tauri::async_runtime::block_on;
-        let put = block_on(gh_put("me".into(), "r".into(), day.into(), "x".into(), None));
+        let put = block_on(gh_put("me".into(), "r".into(), "diary/2026/12-32.md".into(), "x".into(), None));
         assert!(put.err().unwrap().starts_with("invalid path"));
+    }
+
+    #[test]
+    fn diary_photos_and_their_places_are_allowed() {
+        assert_eq!(repo_file("diary/2026/12-14.json"), Ok("diary/2026/12-14.json"));
+        assert!(repo_file("diary/2026/12-32.json").is_err());
+        let ok = "diary/2026/12-14/0a1b2c3d4e5f60718293a4b5c6d7e8f9.jpg";
+        assert_eq!(photo_file(ok), Ok(ok));
+        for p in ["diary/2026/12-14/a.png", "diary/2026/12-14/A.jpg", "diary/2026/12-14/.jpg", "diary/2026/12-14/a-b.jpg",
+            "diary/2026/12-14/x/a.jpg", "diary/2026/12-32/a.jpg", "diary/2026/a.jpg", "diary/2026/12-14.md",
+            "diary/2026/12-14/0a1b2c3d4e5f60718293a4b5c6d7e8f9a.jpg", "data/a.jpg"]
+        {
+            assert!(photo_file(p).is_err(), "{p}");
+        }
+        use tauri::async_runtime::block_on;
+        let (me, r) = ("me".to_string(), "r".to_string());
+        assert!(block_on(gh_get_photo(me.clone(), r.clone(), "data/tasks.json".into())).err().unwrap().starts_with("invalid path"));
+        assert!(block_on(gh_put_photo(me.clone(), r.clone(), "diary/2026/12-14.md".into(), "eA==".into())).err().unwrap().starts_with("invalid path"));
+        assert!(block_on(gh_delete_photo(me, r, "AGENT_GUIDE.md".into())).err().unwrap().starts_with("invalid path"));
+    }
+
+    #[test]
+    fn a_days_photo_places_can_be_deleted_but_not_its_text() {
+        assert_eq!(deletable("diary/2026/12-15.json"), Ok("diary/2026/12-15.json"));
+        let jpg = "diary/2026/12-15/0a1b2c3d4e5f60718293a4b5c6d7e8f9.jpg";
+        assert_eq!(deletable(jpg), Ok(jpg));
+        for p in ["diary/2026/12-15.md", "diary/2026/12-32.json", "data/tasks.json", "AGENT_GUIDE.md"] {
+            assert!(deletable(p).is_err(), "{p}");
+        }
     }
 
     #[test]
