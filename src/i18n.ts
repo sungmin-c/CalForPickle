@@ -231,7 +231,8 @@ const ko = {
   agentPrompt: (repo: string) =>
     `내 일정은 비공개 GitHub 저장소 ${repo}에 있어. 일정, 할 일, 일기를 읽거나 고치기 전에 그 저장소의 AGENT_GUIDE.md를 먼저 읽고 그대로 따라 줘. ` +
     `commit 메시지는 네 이름으로 시작해 줘 (예: "Pickle: add 치과 예약"). ` +
-    `가이드의 일기 담당 agent가 너라면, 매일 밤 23:00(내 시간대)에 가이드 8장대로 일기를 쓰는 루틴을 만들어 줘.`,
+    `가이드의 일기 담당 agent가 너라면, 매일 밤 23:00(내 시간대)에 가이드 8장대로 일기를 쓰는 루틴을 만들어 줘. ` +
+    `휴대폰 앱의 agent라면 매일 20:00(내 시간대)에 가이드 9장대로 오늘 일정 체크리스트를 알려 주고 더할 내용이 있는지 묻는 루틴도 만들어 줘.`,
   opacityHint: "100%보다 낮으면 흐린 글자와 경고색을 진하게 바꿉니다. 바탕화면 때문에 글자가 잘 안 보이면 값을 올리세요.",
   trayNote: "창을 닫으면 트레이로 내려갑니다. 끝내려면 트레이 아이콘 메뉴에서 종료를 누르세요.",
   localCopy: "이 PC의 사본",
@@ -458,7 +459,8 @@ const en: typeof ko = {
   agentPrompt: (repo: string) =>
     `My calendar lives in the private GitHub repo ${repo}. Before reading or changing any event, task or diary, read AGENT_GUIDE.md in that repo and follow it exactly. ` +
     `Start every commit message with your name (e.g. "Pickle: add dentist appointment"). ` +
-    `If the guide names you as the diary writer, set up a routine that writes the diary every night at 23:00 in my timezone, as section 8 of the guide says.`,
+    `If the guide names you as the diary writer, set up a routine that writes the diary every night at 23:00 in my timezone, as section 8 of the guide says. ` +
+    `If you run in a phone app, also set up a routine at 20:00 in my timezone that sends today's checklist and asks whether I want to add anything, as section 9 of the guide says.`,
   opacityHint: "Below 100%, faint text and warning colors turn darker. If the wallpaper makes text hard to read, raise the value.",
   trayNote: "Closing the window sends it to the tray. To quit, choose Quit from the tray icon's menu.",
   localCopy: "Copy on this PC",

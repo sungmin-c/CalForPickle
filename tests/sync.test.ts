@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseTasks, serializeEvents, serializeTasks } from "../src/model";
 import { agentGuide } from "../src/agentGuide";
+import { TEXT } from "../src/i18n";
 import { createSync, shouldDailyPull, type Local, type Remote } from "../src/sync";
 import { dayList, toggleDone } from "../src/ui/dayList";
 import { ev, task } from "./fixtures";
@@ -74,7 +75,7 @@ describe("5. app edit right after a Pickle push", () => {
     await sync.load();
     await sync.syncNow();
     expect(sync.status().state).toBe("done");
-    expect(r.files["AGENT_GUIDE.md"]).toMatch(/^<!-- agent-guide v14 -->/);
+    expect(r.files["AGENT_GUIDE.md"]).toMatch(/^<!-- agent-guide v15 -->/);
     expect(r.files["AGENT_GUIDE.md"]).toContain("generatedAt");
     expect(r.files["AGENT_GUIDE.md"]).toContain("set `notes` to `\"\"`");
 
@@ -301,5 +302,35 @@ describe("diary writer in AGENT_GUIDE.md", () => {
     await sync.syncNow();
     expect(r.files["AGENT_GUIDE.md"]).toContain("Diary writer: **Muse**");
     expect(r.files["AGENT_GUIDE.md"]).not.toContain("**Pickle**");
+  });
+});
+
+describe("refresh: pull again when the last pull is over 5 minutes old", () => {
+  it("skips a fresh pull, then picks up Pickle's push once stale", async () => {
+    const r = fakeRemote({ "data/tasks.json": "[]\n" });
+    let t = at("2026-11-15T09:00:00+09:00");
+    const sync = createSync({ remote: r.remote, local: memLocal(), now: () => t });
+    await sync.load();
+    await sync.syncNow();
+    r.files["data/tasks.json"] = serializeTasks([task({ id: "p", updatedAt: "2026-11-15T09:01:00.000+09:00" })]);
+    r.shas["data/tasks.json"] = "pickle-sha";
+
+    t = at("2026-11-15T09:04:00+09:00");
+    await sync.refresh();
+    expect(sync.tasks()).toEqual([]);
+
+    t = at("2026-11-15T09:06:00+09:00");
+    await sync.refresh();
+    expect(sync.tasks().map((x) => x.id)).toEqual(["p"]);
+  });
+});
+
+describe("evening check-in in AGENT_GUIDE.md and the setup prompt", () => {
+  it("guide section 9 sets a 20:00 checklist reminder; both prompts mention it", () => {
+    const g = agentGuide({ diaryWriter: "Pickle", lang: "ko" });
+    expect(g).toContain("## 9. Evening check-in");
+    expect(g).toContain("20:00");
+    expect(TEXT.ko.agentPrompt("o/r")).toContain("20:00");
+    expect(TEXT.en.agentPrompt("o/r")).toContain("20:00");
   });
 });

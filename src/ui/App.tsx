@@ -280,6 +280,8 @@ export function App() {
     });
     const unMoved = win.onMoved(onGeometry);
     const unResized = win.onResized(onGeometry);
+    // Coming back to the window (focus) pulls what Pickle or another device pushed meanwhile; sync skips it if the last pull is under 5 min old.
+    const unFocus = win.onFocusChanged(({ payload }) => payload && ref.current?.live && void ref.current.sync.refresh());
     const clock = setInterval(bump, 60_000); // keeps "today" right when the app stays open past midnight
     return () => {
       void unlisten.then((f) => f());
@@ -288,6 +290,7 @@ export function App() {
       cancelAnimationFrame(glideFrame);
       void unMoved.then((f) => f());
       void unResized.then((f) => f());
+      void unFocus.then((f) => f());
       clearTimeout(timer);
       clearInterval(clock);
       clearInterval(monitorPoll);

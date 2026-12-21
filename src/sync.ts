@@ -62,6 +62,8 @@ export const TASKS_PATH = "data/tasks.json";
 const EMPTY = "[]\n";
 const SKEW_MS = 10 * 60_000;
 const MAX_RETRIES = 3;
+/** refresh() skips a pull when the last one is newer than this. */
+const STALE_MS = 5 * 60_000;
 /** Minutes before each automatic push retry while offline; the last one repeats. */
 const RETRY_MIN = [1, 2, 5, 10];
 
@@ -299,6 +301,9 @@ export function createSync(opts: {
   const pull = () => net(pullNow);
   const push = () => net(pushNow);
   const syncNow = () => net(async () => (await pullNow(), await pushNow()));
+  const stale = () => !st.lastPullAt || now().getTime() - Date.parse(st.lastPullAt) > STALE_MS;
+  /** Pull + push unless a pull ran in the last 5 minutes. For app start and the window coming back into view. */
+  const refresh = () => (stale() ? syncNow() : Promise.resolve());
 
   return {
     async load() {
@@ -355,6 +360,7 @@ export function createSync(opts: {
     pull,
     push,
     syncNow,
+    refresh,
     /** Every minute: the 07:00 pull, or while offline a push retry after RETRY_MIN. Returns a stop function. */
     start() {
       const tick = () => {
@@ -364,6 +370,7 @@ export function createSync(opts: {
           void push();
         }
       };
+      if (!shouldDailyPull(now(), st.lastPullAt)) void refresh(); // app start: the daily pull may be hours old
       tick();
       const id = setInterval(tick, 60_000);
       return () => clearInterval(id);

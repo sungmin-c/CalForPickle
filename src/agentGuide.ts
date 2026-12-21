@@ -1,7 +1,7 @@
 import type { Lang } from "./i18n";
 
 export const GUIDE_PATH = "AGENT_GUIDE.md";
-const MARKER = "<!-- agent-guide v14 -->";
+const MARKER = "<!-- agent-guide v15 -->";
 export const DEFAULT_DIARY_WRITER = "Pickle";
 
 /** The repo guide is app-owned: any difference from what this app would write (old version, other diary writer) is rewritten. */
@@ -159,5 +159,11 @@ sources: [calendar, news]
 \`\`\`
 
 - Commit like any other change (section 5), e.g. \`Pickle: diary 2026-12-11\`.
+
+## 9. Evening check-in
+
+- Every agent the user chats with on a phone runs a daily routine at 20:00 in the user's timezone, so the diary has material. The user sets up this routine in the agent's own app.
+- Send the user one message: today's events (occurrences of repeating ones too) and tasks with \`due\` today as a checklist, \`- [x]\` done and \`- [ ]\` not done, then ask in one line whether they want to add anything. Read the source files if \`upcoming.json\` is not from today.
+- Write nothing before the user answers. Then add each new item as a task due today (section 2, then sections 4 and 5), or tick or edit an existing one only if asked. If they do not answer, do nothing and do not ask again.
 `;
 }
