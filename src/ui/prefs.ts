@@ -28,6 +28,8 @@ export interface Settings {
   diaryWriter?: string;
   /** The memo panel was left open. */
   memoOpen?: boolean;
+  /** Last calendar view. Missing: month. */
+  view?: "month" | "week" | "rolling";
   /** Outer position and inner size in physical pixels. */
   window?: Rect;
   /** Place and pin per monitor arrangement (layoutKey), so plugging a monitor in or out puts the calendar back where it was. */
@@ -76,6 +78,7 @@ export function normalizeSettings(raw: string | null): Settings {
   if (o.theme === "light" || o.theme === "dark") s.theme = o.theme;
   if (o.introSeen === true) s.introSeen = true;
   if (o.memoOpen === true) s.memoOpen = true;
+  if (o.view === "month" || o.view === "week" || o.view === "rolling") s.view = o.view;
   if (o.cellPopover === true) s.cellPopover = true;
   if (typeof o.diaryWriter === "string" && isWriterName(o.diaryWriter)) s.diaryWriter = o.diaryWriter;
   if (typeof o.owner === "string") s.owner = o.owner;

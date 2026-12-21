@@ -33,6 +33,9 @@ export function longDate(d: string): string {
 
 export const weekDays = (d: string) => Array.from({ length: 7 }, (_, i) => addDays(d, i - weekday(d)));
 
+/** 5 Sunday-start weeks with d's week in the middle row. */
+export const rollingDays = (d: string) => Array.from({ length: 35 }, (_, i) => addDays(weekDays(d)[0], i - 14));
+
 /** Whole Sunday-start weeks covering the month of d. */
 export function monthDays(d: string): string[] {
   const first = d.slice(0, 8) + "01";

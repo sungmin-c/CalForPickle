@@ -52,6 +52,12 @@ const ko = {
     year: `${n(a)[0]}년 `,
     short: `${n(a)[1]}.${n(a)[2]} – ${a.slice(5, 7) === b.slice(5, 7) ? n(b)[2] : `${n(b)[1]}.${n(b)[2]}`}`,
   }),
+  /** 5-week view: the whole range; the year goes on the end date only when it changes. */
+  rollingTitle: (a: string, b: string): Title => ({
+    main: `${koMd(a)} ~ ${n(a)[0] === n(b)[0] ? "" : `${n(b)[0]}년 `}${koMd(b)}`,
+    year: `${n(a)[0]}년 `,
+    short: `${n(a)[1]}.${n(a)[2]} – ${n(b)[1]}.${n(b)[2]}`,
+  }),
   /** Year before the rest. */
   yearFirst: true,
   rule: (r: RuleParts) => {
@@ -72,7 +78,7 @@ const ko = {
 
   // Header
   prevMonth: "이전 달", prevWeek: "이전 주", nextMonth: "다음 달", nextWeek: "다음 주", today: "오늘",
-  view: "보기", month: "월", week: "주", monthAbbr: "월", weekAbbr: "주", routine: "루틴",
+  view: "보기", month: "월", week: "주", monthAbbr: "월", weekAbbr: "주", rolling: "5주", rollingAbbr: "5주", routine: "루틴",
   syncState: "동기화 상태: ", notConnected: "연결 안 됨", syncing: "동기화 중…", syncNow: "지금 동기화",
   pin: "바탕화면에 고정",
   pinnedTitle: "고정됨: 바탕화면 아이콘 뒤에 놓여 있고, 아이콘이 없는 자리는 그대로 누를 수 있습니다. 누르면 풀려서 옮기거나 크기를 바꿀 수 있습니다",
@@ -245,7 +251,7 @@ const ko = {
   keyboard: "키보드",
   keys: [
     ["방향키", "날짜 이동 (달력의 날짜에 포커스가 있을 때)"],
-    ["PageUp / PageDown", "이전 / 다음 달 (주 보기에서는 주)"],
+    ["PageUp / PageDown", "이전 / 다음 달 (주·5주 보기에서는 주)"],
     ["Home", "오늘로"],
     ["Enter", "선택한 날짜 메모 열기(더블클릭과 같음). 메모 안에서는 다음 줄"],
     ["↑ / ↓", "칸 안에서 윗줄 / 아랫줄"],
@@ -289,6 +295,11 @@ const en: typeof ko = {
     year: `, ${n(a)[0]}`,
     short: `${n(a)[1]}/${n(a)[2]} – ${a.slice(5, 7) === b.slice(5, 7) ? n(b)[2] : `${n(b)[1]}/${n(b)[2]}`}`,
   }),
+  rollingTitle: (a: string, b: string): Title => ({
+    main: `${enMd(a)} – ${enMd(b)}`,
+    year: n(a)[0] === n(b)[0] ? `, ${n(a)[0]}` : `, ${n(a)[0]} – ${n(b)[0]}`,
+    short: `${n(a)[1]}/${n(a)[2]} – ${n(b)[1]}/${n(b)[2]}`,
+  }),
   yearFirst: false,
   rule: (r: RuleParts) => {
     const unit = { DAILY: "day", WEEKLY: "week", MONTHLY: "month", YEARLY: "year" }[r.freq];
@@ -307,7 +318,7 @@ const en: typeof ko = {
   },
 
   prevMonth: "Previous month", prevWeek: "Previous week", nextMonth: "Next month", nextWeek: "Next week", today: "Today",
-  view: "View", month: "Month", week: "Week", monthAbbr: "M", weekAbbr: "W", routine: "Routine",
+  view: "View", month: "Month", week: "Week", monthAbbr: "M", weekAbbr: "W", rolling: "5 weeks", rollingAbbr: "5W", routine: "Routine",
   syncState: "Sync status: ", notConnected: "Not connected", syncing: "Syncing…", syncNow: "Sync now",
   pin: "Pin to desktop",
   pinnedTitle: "Pinned: sits behind the desktop icons; wherever no icon covers it, you can click it as usual. Click to unpin and move or resize it",
@@ -473,7 +484,7 @@ const en: typeof ko = {
   keyboard: "Keyboard",
   keys: [
     ["Arrow keys", "Move between days (when a day has focus)"],
-    ["PageUp / PageDown", "Previous / next month (week in week view)"],
+    ["PageUp / PageDown", "Previous / next month (week in week and 5-week views)"],
     ["Home", "Go to today"],
     ["Enter", "Open the selected day's memo (same as double-click). In the memo: new line"],
     ["↑ / ↓", "Line above / below in a cell"],

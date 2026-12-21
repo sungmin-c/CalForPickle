@@ -41,6 +41,8 @@ describe("normalizeSettings", () => {
     expect(normalizeSettings('{"owner": 5}').owner).toBeUndefined();
     expect(normalizeSettings('{"lang": "fr"}').lang).toBe("ko");
     expect(normalizeSettings('{"memoOpen": "yes"}').memoOpen).toBeUndefined();
+    expect(normalizeSettings('{"view": "rolling"}').view).toBe("rolling");
+    expect(normalizeSettings('{"view": "year"}').view).toBeUndefined();
   });
 
   it("drops a malformed window rect", () => {

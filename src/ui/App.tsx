@@ -10,7 +10,7 @@ import { agentGuide, DEFAULT_DIARY_WRITER, GUIDE_PATH } from "../agentGuide";
 import { createSync, TASKS_PATH, tauriLocal, tauriRemote, type Remote, type SyncState } from "../sync";
 import { Calendar, calendarTitle, shift, type View } from "./Calendar";
 import { routineList } from "../recur";
-import { today } from "./dates";
+import { rollingDays, today } from "./dates";
 import { wheelTarget } from "./dayList";
 import { EventDialog, newEvent, TaskDialog } from "./Dialogs";
 import { Book, Check, Clock, Close, Merge, Next, Offline, Prev, Gear, Menu, Pin, Warn } from "./icons";
@@ -112,8 +112,9 @@ export function App() {
   const [offScreen, setOffScreen] = useState(false); // the last pin attempt was refused
   const [, setTick] = useState(0);
   const bump = () => setTick((t) => t + 1);
-  const [view, setView] = useState<View>("month");
+  const view: View = settings.view ?? "month";
   const [sel, setSel] = useState(today());
+  const [anchor, setAnchor] = useState(today()); // rolling view: its week is the middle row; a click moves sel, not the grid
   const [editEvent, setEditEvent] = useState<{ event: Event; isNew: boolean; day?: string } | null>(null);
   const [editTask, setEditTask] = useState<Task | null>(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -322,7 +323,11 @@ export function App() {
   const status = sync.status();
   const [stLabel, stHint] = tr.states[status.auth ? "auth" : status.state];
   const StIcon = ICON[status.state];
-  const title = calendarTitle(view, sel);
+  const title = calendarTitle(view, view === "rolling" ? anchor : sel);
+  // Moving sel (arrows, Home) past the 5 weeks re-centres on it; the prev/next buttons move both by the same step.
+  const select = (d: string) => (setSel(d), view === "rolling" && !rollingDays(anchor).includes(d) && setAnchor(d));
+  const go = (n: number) => (setSel(shift(view, sel, n)), setAnchor(shift(view, anchor, n)));
+  const goToday = () => (setSel(now), setAnchor(now));
   const now = today();
   const pinned = settings.alwaysBottom;
   const drag = pinned ? "false" : "true"; // pinned: the header no longer moves the window
@@ -349,10 +354,10 @@ export function App() {
       <header class="bar" data-tauri-drag-region={drag}>
         <div class="nav" data-tauri-drag-region={drag}>
           <button type="button" class="icon" aria-label={view === "month" ? tr.prevMonth : tr.prevWeek}
-            onClick={() => setSel(shift(view, sel, -1))}><Prev /></button>
-          <button type="button" onClick={() => setSel(now)}>{tr.today}</button>
+            onClick={() => go(-1)}><Prev /></button>
+          <button type="button" onClick={goToday}>{tr.today}</button>
           <button type="button" class="icon" aria-label={view === "month" ? tr.nextMonth : tr.nextWeek}
-            onClick={() => setSel(shift(view, sel, 1))}><Next /></button>
+            onClick={() => go(1)}><Next /></button>
           {/* Spans let a narrow header drop the year or switch to the short title; each needs its own drag mark. */}
           <h1 data-tauri-drag-region={drag}>
             {tr.yearFirst && <span class="year" data-tauri-drag-region={drag}>{title.year}</span>}
@@ -363,10 +368,12 @@ export function App() {
         </div>
         <div class="seg" role="group" aria-label={tr.view}>
           {/* The abbreviation takes over at ≤640px, where the English words would squeeze out the title. */}
-          <button type="button" aria-label={tr.month} aria-pressed={view === "month"} onClick={() => setView("month")}>
+          <button type="button" aria-label={tr.month} aria-pressed={view === "month"} onClick={() => void saveSettings({ view: "month" })}>
             <span class="long">{tr.month}</span><span class="abbr">{tr.monthAbbr}</span></button>
-          <button type="button" aria-label={tr.week} aria-pressed={view === "week"} onClick={() => setView("week")}>
+          <button type="button" aria-label={tr.week} aria-pressed={view === "week"} onClick={() => void saveSettings({ view: "week" })}>
             <span class="long">{tr.week}</span><span class="abbr">{tr.weekAbbr}</span></button>
+          <button type="button" aria-label={tr.rolling} aria-pressed={view === "rolling"} onClick={() => (setAnchor(sel), void saveSettings({ view: "rolling" }))}>
+            <span class="long">{tr.rolling}</span><span class="abbr">{tr.rollingAbbr}</span></button>
         </div>
         <button type="button" disabled={!pinned} title={pinned ? undefined : tr.moveMode}
           onClick={() => setEditEvent({ event: newEvent(sel), isNew: true })}>{tr.routine}</button>
@@ -409,8 +416,8 @@ export function App() {
 
       {/* Unpinned is for moving and resizing only: the calendar and tasks take no input. */}
       <main class={settings.memoOpen ? "body" : "body no-memo"} inert={!pinned}>
-        <Calendar view={view} sel={sel} today={now} events={visibleEvents} tasks={sync.tasks()}
-          onSelect={setSel} onEditing={setCellEdit} popover={!!settings.cellPopover}
+        <Calendar view={view} sel={sel} anchor={anchor} today={now} events={visibleEvents} tasks={sync.tasks()}
+          onSelect={select} onEditing={setCellEdit} popover={!!settings.cellPopover}
           editorWin={editorReady && !!settings.alwaysBottom && !!settings.cellPopover}
           onSaveTasks={(ts) => void Promise.all(ts.map((t) => sync.saveTask(t))).then(bump)}
           // An occurrence is a copy with shifted dates: edit the stored series, remember which day was clicked.

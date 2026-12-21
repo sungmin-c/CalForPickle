@@ -4,15 +4,16 @@ import type { Event, Task } from "../model";
 import { holidayName, usHolidayName } from "../holidays";
 import { lang, tr, type Title } from "../i18n";
 import { expand } from "../recur";
-import { addDays, addMonths, byTime, monthDays, onDay, timeLabel, weekDays } from "./dates";
+import { addDays, addMonths, byTime, monthDays, onDay, rollingDays, timeLabel, weekDays } from "./dates";
 import { clampLines, commitDay, dayList, fitRows, reflow, settle, toggleDone, type Draft } from "./dayList";
 import { Modal } from "./Dialogs";
 import { Dot } from "./icons";
 import { memoBox } from "./memoBox";
 
-export type View = "month" | "week";
+export type View = "month" | "week" | "rolling";
 /** Header title in parts; `short` is the narrow-header form ("11.15 – 21", English also "Nov 2026"). */
 export function calendarTitle(view: View, sel: string): Title {
+  if (view === "rolling") return tr.rollingTitle(rollingDays(sel)[0], rollingDays(sel)[34]);
   return view === "month" ? tr.monthTitle(sel) : tr.weekTitle(weekDays(sel)[0], weekDays(sel)[6]);
 }
 
@@ -24,6 +25,8 @@ export const shift = (view: View, d: string, n: number) => (view === "month" ? a
 export function Calendar(p: {
   view: View;
   sel: string;
+  /** Rolling view only: the day whose week is the middle row. */
+  anchor: string;
   today: string;
   events: Event[];
   tasks: Task[];
@@ -36,7 +39,7 @@ export function Calendar(p: {
   /** Pinned under the icons: the memo is its own window above them (editor.rs, Editor.tsx) instead of part of this page. */
   editorWin: boolean;
 }) {
-  const days = p.view === "month" ? monthDays(p.sel) : weekDays(p.sel);
+  const days = p.view === "month" ? monthDays(p.sel) : p.view === "week" ? weekDays(p.sel) : rollingDays(p.anchor);
   const month = p.sel.slice(0, 7);
   // One broken event must not blank the whole calendar: skip it and say which.
   const shownEvents = p.events.flatMap((e) => {
@@ -139,7 +142,7 @@ export function Calendar(p: {
   };
 
   return (
-    <section class={`cal ${p.view}`} aria-label={tr.calendar(titleText(calendarTitle(p.view, p.sel)))}>
+    <section class={`cal ${p.view === "rolling" ? "month rolling" : p.view}`} aria-label={tr.calendar(titleText(calendarTitle(p.view, p.view === "rolling" ? p.anchor : p.sel)))}>
       <div class="dow" aria-hidden="true">
         {tr.dow.map((d, i) => <span key={d} class={i === 0 ? "sun" : i === 6 ? "sat" : undefined}>{d}</span>)}
       </div>
@@ -197,7 +200,7 @@ export function Calendar(p: {
               <div class="dayrow">
                 <button type="button" class="day" data-day={d} tabIndex={tab} aria-label={label}
                   aria-current={d === p.today ? "date" : undefined} onKeyDown={(e) => onKey(e, d)}>
-                  {p.view === "week" ? tr.weekDay(d) : Number(d.slice(8))}
+                  {p.view === "week" ? tr.weekDay(d) : p.view === "rolling" && d.endsWith("-01") ? tr.md(d) : Number(d.slice(8))}
                 </button>
                 {holiday && <span class="holiday" aria-hidden="true" title={holiday}>{holiday.replace(/\s*\(.*\)/, "")}</span>}
               </div>

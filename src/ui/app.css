@@ -120,7 +120,8 @@ label.check { display: flex; align-items: center; gap: 8px; min-height: 24px; cu
 .seg { display: inline-flex; }
 .seg button { border-radius: 0; }
 .seg button:first-child { border-radius: 8px 0 0 8px; }
-.seg button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
+.seg button:last-child { border-radius: 0 8px 8px 0; }
+.seg button + button { border-left: 0; }
 .seg button[aria-pressed="true"], .pin[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
 .sync { display: flex; align-items: center; gap: 8px; }
 .status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; }
@@ -156,6 +157,7 @@ label.check { display: flex; align-items: center; gap: 8px; min-height: 24px; cu
 }
 .day:hover { background: none; } /* the hover circle added nothing; keyboard focus still shows the outline */
 .week .day { border-radius: 8px; }
+.rolling .day { flex: none; } /* "1월 1일" must not shrink under a holiday name: the name ellipsizes instead */
 .dow .sun, .c0 .day { color: var(--sun); }
 .dow .sat, .c6 .day { color: var(--sat); }
 .hol .day, .holiday { color: var(--sun); } /* holidays are red like Sundays; the name beside the number says why */
