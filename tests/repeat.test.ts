@@ -4,7 +4,7 @@ import { agentGuide } from "../src/agentGuide";
 const AGENT_GUIDE = agentGuide({ diaryWriter: "Pickle", lang: "ko" });
 import { expand, parseRule } from "../src/recur";
 import { addDays } from "../src/ui/dates";
-import { defaultRepeat, deleteFrom, formToRule, nextRule, repeatError, ruleToForm, skipsMonths } from "../src/ui/repeat";
+import { defaultRepeat, deleteFrom, formToRule, nextRule, occursOn, repeatError, ruleToForm, skipsMonths } from "../src/ui/repeat";
 import type { Event } from "../src/model";
 import { ev } from "./fixtures";
 
@@ -220,6 +220,25 @@ describe("delete this and later (deleteFrom)", () => {
   it("the result is still a rule the form draws, ending on a date", () => {
     const r = cut(routine("FREQ=WEEKLY;BYDAY=MO;COUNT=5"), "2026-11-30");
     expect(ruleToForm(r.recurrence!, MON)).toMatchObject({ end: "until", until: "2026-11-29" });
+  });
+});
+
+describe("occursOn (days that can be skipped)", () => {
+  const e = (x = {}) => ({ id: "r", title: "", start: "2026-11-16", end: "2026-11-17", allDay: true, location: "", notes: "", updatedAt: "", deleted: false, recurrence: "FREQ=WEEKLY;BYDAY=MO", ...x });
+  it("only days the routine falls on, an already skipped one included", () => {
+    expect(occursOn(e(), "2026-11-23")).toBe(true);
+    expect(occursOn(e(), "2026-11-24")).toBe(false);
+    expect(occursOn(e(), "2026-11-09")).toBe(false); // before the start
+    expect(occursOn(e({ exdates: ["2026-11-23"] }), "2026-11-23")).toBe(true);
+    expect(occursOn(e({ recurrence: "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261130" }), "2026-12-07")).toBe(false);
+  });
+  it("a multi-day occurrence counts on its first day only", () => {
+    expect(occursOn(e({ end: "2026-11-18" }), "2026-11-24")).toBe(false);
+  });
+  it("reads the day in the series' own zone, like exdates", () => {
+    const ny = e({ allDay: false, start: "2026-11-16T20:00:00-05:00", end: "2026-11-16T21:00:00-05:00", tz: "America/New_York" });
+    expect(occursOn(ny, "2026-11-23")).toBe(true);
+    expect(occursOn(ny, "2026-11-24")).toBe(false); // the 24th in Seoul
   });
 });
 

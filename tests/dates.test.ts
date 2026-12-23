@@ -1,4 +1,3 @@
-import { calendarTitle } from "../src/ui/Calendar";
 import { setZone, ZONE } from "../src/zone";
 const home = ZONE;
 import { describe, expect, it } from "vitest";
@@ -73,13 +72,6 @@ describe("longDate: Korean reading of a date input", () => {
   });
 });
 
-describe("weekShortTitle (narrow header)", () => {
-  it("drops the month on the end date only when the week stays in one month", () => {
-    expect(calendarTitle("week", "2026-11-16").short).toBe("11.15 – 21");
-    expect(calendarTitle("week", "2026-12-01").short).toBe("11.29 – 12.5");
-  });
-});
-
 describe("rolling view (5 weeks, the anchor's week in the middle)", () => {
   it("starts two Sundays before the anchor's week and runs 35 days", () => {
     const days = rollingDays("2026-12-21"); // Monday
@@ -87,10 +79,5 @@ describe("rolling view (5 weeks, the anchor's week in the middle)", () => {
     expect(days[0]).toBe("2026-12-06");
     expect(days[14]).toBe("2026-12-20"); // the anchor's week, a Sunday
     expect(days[34]).toBe("2027-01-09");
-  });
-  it("titles the whole range, with the year on the end date only when it changes", () => {
-    expect(calendarTitle("rolling", "2026-12-21").short).toBe("12.6 – 1.9");
-    expect(calendarTitle("rolling", "2026-12-21").main).toBe("12월 6일 ~ 2027년 1월 9일");
-    expect(calendarTitle("rolling", "2026-11-18").main).toBe("11월 1일 ~ 12월 5일");
   });
 });

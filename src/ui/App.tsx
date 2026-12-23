@@ -8,11 +8,14 @@ import { setLang, tr, type Lang } from "../i18n";
 import type { Event, Task } from "../model";
 import { agentGuide, DEFAULT_DIARY_WRITER, GUIDE_PATH } from "../agentGuide";
 import { createSync, TASKS_PATH, tauriLocal, tauriRemote, type Remote, type SyncState } from "../sync";
-import { Calendar, calendarTitle, shift, type View } from "./Calendar";
+import { Calendar, shift, type View } from "./Calendar";
+import { cellTone } from "./cellColor";
 import { routineList } from "../recur";
 import { rollingDays, today } from "./dates";
 import { wheelTarget } from "./dayList";
 import { EventDialog, newEvent, TaskDialog } from "./Dialogs";
+import { dragEnd, dragMove, dragSource, dropZone, moved, release } from "./drag";
+import { dropTask } from "./move";
 import { Book, Check, Clock, Close, Merge, Next, Offline, Prev, Gear, Menu, Pin, Warn } from "./icons";
 import { fitsOnScreen, insideOneScreen, layoutKey, normalizeSettings, placementFor, type Rect, type Settings } from "./prefs";
 import { SettingsDialog } from "./Settings";
@@ -220,14 +223,31 @@ export function App() {
       seen = "";
       await placeFor(key, prefs.current).catch(console.error);
     }, 2000);
+    // A press on a card or a day line may become a drag (drag.ts): desktop.rs forwards the pointer's moves while the button is held
+    // (desktop-move) and the release says where it ended. A drag is not a click, so nothing is replayed after one.
+    let press: { id: string; x: number; y: number; src: HTMLElement; cancelled?: boolean } | null = null;
     // Pinned, the window sits under the desktop icons and gets no mouse input; desktop.rs passes on left clicks over
     // empty desktop. Replay them on the element under the pointer, with the focus change a real press would make.
     const unDbl = listen<["down" | "up", number, number, boolean]>("desktop-mouse", ({ payload: [kind, px, py, dbl] }) => {
       const x = px / devicePixelRatio, y = py / devicePixelRatio;
       const el = document.elementFromPoint(x, y);
+      if (kind === "up" && press) {
+        const { id } = press, what = release(press, x, y);
+        press = null;
+        dragEnd();
+        if (what !== "click") {
+          const sync = ref.current?.sync;
+          const z = what === "drop" ? dropZone(el) : null;
+          const next = sync && z && dropTask(sync.tasks(), id, z.dataset.dropDay ?? null);
+          if (next && sync) void sync.saveTask(next).then(bump);
+          return;
+        }
+      }
       if (!el) return;
       const o = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, button: 0, view: window };
       if (kind === "down") {
+        const src = dragSource(el);
+        press = src ? { id: src.dataset.drag!, x, y, src } : null;
         if (!el.dispatchEvent(new MouseEvent("mousedown", { ...o, buttons: 1 }))) return; // the page kept focus where it is
         const f = el.closest<HTMLElement>("input, textarea, select, button, [tabindex]");
         if (f) f.focus();
@@ -246,6 +266,16 @@ export function App() {
       el.dispatchEvent(new MouseEvent("click", o));
       if (dbl) el.dispatchEvent(new MouseEvent("dblclick", o));
     });
+    const unMove = listen<[number, number]>("desktop-move", ({ payload: [px, py] }) => {
+      const x = px / devicePixelRatio, y = py / devicePixelRatio;
+      if (press && !press.cancelled && moved(press, x, y)) dragMove(press.src, x, y);
+    });
+    const onEsc = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape" || !press) return;
+      press.cancelled = true; // the release that follows is swallowed
+      dragEnd();
+    };
+    document.addEventListener("keydown", onEsc);
     // Pinned, the wheel arrives the same way (desktop.rs). A script wheel event scrolls nothing, so scroll the nearest
     // scrollable box under the pointer by hand: 120 per notch is one notch, about 100px as WebView2 scrolls it.
     // Each turn only moves a target; a frame loop eases toward it (25% of the gap, snap under 4px), so fast turns add up.
@@ -287,6 +317,9 @@ export function App() {
     return () => {
       void unlisten.then((f) => f());
       void unDbl.then((f) => f());
+      void unMove.then((f) => f());
+      document.removeEventListener("keydown", onEsc);
+      dragEnd();
       void unWheel.then((f) => f());
       cancelAnimationFrame(glideFrame);
       void unMoved.then((f) => f());
@@ -323,7 +356,7 @@ export function App() {
   const status = sync.status();
   const [stLabel, stHint] = tr.states[status.auth ? "auth" : status.state];
   const StIcon = ICON[status.state];
-  const title = calendarTitle(view, view === "rolling" ? anchor : sel);
+  const title = tr.monthTitle(view === "rolling" ? anchor : sel);
   // Moving sel (arrows, Home) past the 5 weeks re-centres on it; the prev/next buttons move both by the same step.
   const select = (d: string) => (setSel(d), view === "rolling" && !rollingDays(anchor).includes(d) && setAnchor(d));
   const go = (n: number) => (setSel(shift(view, sel, n)), setAnchor(shift(view, anchor, n)));
@@ -342,6 +375,7 @@ export function App() {
     await sync.saveTask(t);
     bump();
   };
+  const saveTasks = (ts: Task[]) => void Promise.all(ts.map((t) => sync.saveTask(t))).then(bump);
   const syncNow = async () => {
     setSyncing(true);
     await sync.syncNow();
@@ -349,7 +383,9 @@ export function App() {
   };
 
   return (
-    <div class={`app${settings.opacity < 100 ? " clear" : ""}${pinned ? " pinned" : ""}`} style={`--opacity: ${settings.opacity / 100}`}>
+    // --cell-bg / --cell-line: the calendar theme from Settings; its fill also switches the page to the palette that reads on it (app.css .tone-*).
+    <div class={`app${settings.opacity < 100 ? " clear" : ""}${pinned ? " pinned" : ""}${settings.cellBg ? ` tone-${cellTone(settings.cellBg)}` : ""}`}
+      style={{ "--opacity": settings.opacity / 100, "--cell-bg": settings.cellBg, "--cell-line": settings.cellLine }}>
       {/* No title bar: the header's empty parts move the window (Tauri drag region applies to the marked element itself, not its children). */}
       <header class="bar" data-tauri-drag-region={drag}>
         <div class="nav" data-tauri-drag-region={drag}>
@@ -358,7 +394,7 @@ export function App() {
           <button type="button" onClick={goToday}>{tr.today}</button>
           <button type="button" class="icon" aria-label={view === "month" ? tr.nextMonth : tr.nextWeek}
             onClick={() => go(1)}><Next /></button>
-          {/* Spans let a narrow header drop the year or switch to the short title; each needs its own drag mark. */}
+          {/* Spans let a narrow header switch to the short title; each needs its own drag mark. */}
           <h1 data-tauri-drag-region={drag}>
             {tr.yearFirst && <span class="year" data-tauri-drag-region={drag}>{title.year}</span>}
             <span class="full" data-tauri-drag-region={drag}>{title.main}</span>
@@ -419,10 +455,11 @@ export function App() {
         <Calendar view={view} sel={sel} anchor={anchor} today={now} events={visibleEvents} tasks={sync.tasks()}
           onSelect={select} onEditing={setCellEdit} popover={!!settings.cellPopover}
           editorWin={editorReady && !!settings.alwaysBottom && !!settings.cellPopover}
-          onSaveTasks={(ts) => void Promise.all(ts.map((t) => sync.saveTask(t))).then(bump)}
+          cell={{ bg: settings.cellBg, line: settings.cellLine }}
+          onSaveTasks={saveTasks}
           // An occurrence is a copy with shifted dates: edit the stored series, remember which day was clicked.
           onOpen={(e) => setEditEvent({ event: sync.events().find((x) => x.id === e.id) ?? e, isNew: false, day: e.start.slice(0, 10) })} />
-        <TaskPanel tasks={sync.tasks()} today={now} onSave={saveTask} onOpen={setEditTask} />
+        <TaskPanel tasks={sync.tasks()} today={now} onSave={saveTask} onSaveTasks={saveTasks} onOpen={setEditTask} />
       </main>
 
       {editEvent && (
@@ -476,6 +513,7 @@ export function App() {
             void saveSettings({ lang: l });
           }}
           onOpacity={(v, save) => (save ? void saveSettings({ opacity: v }) : setSettings({ ...settings, opacity: v }))}
+          onCellColors={(c) => void saveSettings(c)}
           onClose={() => setShowSettings(false)} />
       )}
     </div>

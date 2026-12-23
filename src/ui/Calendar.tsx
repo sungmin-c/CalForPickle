@@ -11,12 +11,7 @@ import { Dot } from "./icons";
 import { memoBox } from "./memoBox";
 
 export type View = "month" | "week" | "rolling";
-/** Header title in parts; `short` is the narrow-header form ("11.15 – 21", English also "Nov 2026"). */
-export function calendarTitle(view: View, sel: string): Title {
-  if (view === "rolling") return tr.rollingTitle(rollingDays(sel)[0], rollingDays(sel)[34]);
-  return view === "month" ? tr.monthTitle(sel) : tr.weekTitle(weekDays(sel)[0], weekDays(sel)[6]);
-}
-
+/** Year and month, whatever the view. */
 export const titleText = (t: Title) => (tr.yearFirst ? t.year + t.main : t.main + t.year);
 
 /** Step for the prev/next buttons and PageUp/PageDown. */
@@ -38,6 +33,8 @@ export function Calendar(p: {
   popover: boolean;
   /** Pinned under the icons: the memo is its own window above them (editor.rs, Editor.tsx) instead of part of this page. */
   editorWin: boolean;
+  /** The colours picked in Settings, passed on to the memo window so it matches the cell it covers. */
+  cell: { bg?: string; line?: string };
 }) {
   const days = p.view === "month" ? monthDays(p.sel) : p.view === "week" ? weekDays(p.sel) : rollingDays(p.anchor);
   const month = p.sel.slice(0, 7);
@@ -69,7 +66,7 @@ export function Calendar(p: {
     const rows = days.length / 7;
     const box = memoBox(cell.getBoundingClientRect(), { col: i % 7, south: rows > 2 && i >= days.length - 14, last: i >= days.length - 7, week: p.view === "week", vh: innerHeight });
     const events = shownEvents.filter((e) => onDay(e, editing.day)).sort(byTime);
-    void emitTo("editor", "editor-open", { day: editing.day, at: editing.at, tasks: dayList(p.tasks, editing.day), events, box, lang, dpr: devicePixelRatio });
+    void emitTo("editor", "editor-open", { day: editing.day, at: editing.at, tasks: dayList(p.tasks, editing.day), events, box, lang, dpr: devicePixelRatio, cell: p.cell });
   }, [editing, p.editorWin]);
   useEffect(() => {
     if (!p.editorWin) return;
@@ -142,7 +139,7 @@ export function Calendar(p: {
   };
 
   return (
-    <section class={`cal ${p.view === "rolling" ? "month rolling" : p.view}`} aria-label={tr.calendar(titleText(calendarTitle(p.view, p.view === "rolling" ? p.anchor : p.sel)))}>
+    <section class={`cal ${p.view === "rolling" ? "month rolling" : p.view}`} aria-label={tr.calendar(titleText(tr.monthTitle(p.view === "rolling" ? p.anchor : p.sel)))}>
       <div class="dow" aria-hidden="true">
         {tr.dow.map((d, i) => <span key={d} class={i === 0 ? "sun" : i === 6 ? "sat" : undefined}>{d}</span>)}
       </div>
@@ -172,7 +169,7 @@ export function Calendar(p: {
           const open = () => (pick(d), setEditing({ day: d, at: "end" }));
           // Events, then tasks (open before done): what doesn't fit is cut from the end, so done tasks go first.
           const items = [...list.map((e) => chip(e, tab)), ...lines.map((t, i) => (
-            <li key={`t:${t.id}`} data-i={i} class={t.status === "done" ? "line done" : "line"}
+            <li key={`t:${t.id}`} data-i={i} data-drag={t.id} class={t.status === "done" ? "line done" : "line"}
               style={!list.length && i === 0 && fit?.lines[d] ? { "--lines": fit.lines[d] } : undefined}>
               {/* Handlers on the label: a click on its padding must not reach the cell's double-click either. */}
               <label class="hit" onClick={(x) => x.stopPropagation()} onDblClick={(x) => x.stopPropagation()}>
@@ -187,7 +184,7 @@ export function Calendar(p: {
           const label = tr.dayLabel(d, d === p.today, holiday, list.length, lines.length);
           return (
             // Single click does nothing; double click opens the memo. Enter on the day button is the keyboard equivalent.
-            <div key={d} class={cls.filter(Boolean).join(" ")}
+            <div key={d} class={cls.filter(Boolean).join(" ")} data-drop-day={d}
               // Popover: clicks in the memo must not pull focus out of the lines (that would end the edit).
               // A checkbox click must not take the caret from the text line either.
               onMouseDown={(x) => edit && p.popover && !(x.target as HTMLElement).closest("textarea") && x.preventDefault()}
@@ -200,7 +197,8 @@ export function Calendar(p: {
               <div class="dayrow">
                 <button type="button" class="day" data-day={d} tabIndex={tab} aria-label={label}
                   aria-current={d === p.today ? "date" : undefined} onKeyDown={(e) => onKey(e, d)}>
-                  {p.view === "week" ? tr.weekDay(d) : p.view === "rolling" && d.endsWith("-01") ? tr.md(d) : Number(d.slice(8))}
+                  {/* Month greys out other months; the other views name the month where it starts. */}
+                  {p.view !== "month" && d.endsWith("-01") ? tr.md(d) : Number(d.slice(8))}
                 </button>
                 {holiday && <span class="holiday" aria-hidden="true" title={holiday}>{holiday.replace(/\s*\(.*\)/, "")}</span>}
               </div>

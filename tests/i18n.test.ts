@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { setLang, TEXT } from "../src/i18n";
+import { setLang, TEXT, tr } from "../src/i18n";
 import { describeRule } from "../src/recur";
-import { calendarTitle } from "../src/ui/Calendar";
 import { longDate } from "../src/ui/dates";
 
 afterEach(() => setLang("ko"));
@@ -23,12 +22,9 @@ describe("text tables", () => {
 describe("English formats", () => {
   it("titles", () => {
     setLang("en");
-    expect(calendarTitle("month", "2026-11-17")).toEqual({ main: "November", year: " 2026", short: "Nov 2026" });
-    expect(calendarTitle("week", "2026-11-17")).toEqual({ main: "Nov 15 – 21", year: ", 2026", short: "11/15 – 21" });
-    expect(calendarTitle("week", "2026-12-01")).toEqual({ main: "Nov 29 – Dec 5", year: ", 2026", short: "11/29 – 12/5" });
+    expect(tr.monthTitle("2026-11-17")).toEqual({ main: "November", year: " 2026", short: "Nov 2026" });
     setLang("ko");
-    expect(calendarTitle("month", "2026-11-17")).toEqual({ main: "11월", year: "2026년 " });
-    expect(calendarTitle("week", "2026-12-01")).toEqual({ main: "11월 29일 ~ 12월 5일", year: "2026년 ", short: "11.29 – 12.5" });
+    expect(tr.monthTitle("2026-11-17")).toEqual({ main: "11월", year: "2026년 ", short: "2026.11" });
   });
 
   it("dates and rules", () => {

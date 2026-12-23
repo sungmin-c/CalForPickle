@@ -16,7 +16,7 @@ export interface RuleParts {
   zone?: string; // set when the series runs on another zone than the PC's
 }
 
-/** Header title: the year drops out first when the header narrows; `short` replaces the rest at ≤560px.
+/** Header title, the same shape in every view; `short` replaces `main` in a narrow header (its CSS hides the year then).
  *  `year` carries its separator, so the whole title is year + main (yearFirst) or main + year. */
 export interface Title {
   main: string;
@@ -44,20 +44,7 @@ const ko = {
   longDate: (d: string) => `${n(d)[0]}년 ${n(d)[1]}월 ${n(d)[2]}일 (${KO_DOW[utc(d).getUTCDay()]})`,
   /** Memo heading: "11월 15일 일요일". */
   dayHeading: (d: string) => `${koMd(d)} ${KO_DOW[utc(d).getUTCDay()]}요일`,
-  /** Week view day button: "15 일". */
-  weekDay: (d: string) => `${n(d)[2]} ${KO_DOW[utc(d).getUTCDay()]}`,
-  monthTitle: (d: string): Title => ({ main: `${n(d)[1]}월`, year: `${n(d)[0]}년 ` }),
-  weekTitle: (a: string, b: string): Title => ({
-    main: `${koMd(a)} ~ ${a.slice(5, 7) === b.slice(5, 7) ? `${n(b)[2]}일` : koMd(b)}`,
-    year: `${n(a)[0]}년 `,
-    short: `${n(a)[1]}.${n(a)[2]} – ${a.slice(5, 7) === b.slice(5, 7) ? n(b)[2] : `${n(b)[1]}.${n(b)[2]}`}`,
-  }),
-  /** 5-week view: the whole range; the year goes on the end date only when it changes. */
-  rollingTitle: (a: string, b: string): Title => ({
-    main: `${koMd(a)} ~ ${n(a)[0] === n(b)[0] ? "" : `${n(b)[0]}년 `}${koMd(b)}`,
-    year: `${n(a)[0]}년 `,
-    short: `${n(a)[1]}.${n(a)[2]} – ${n(b)[1]}.${n(b)[2]}`,
-  }),
+  monthTitle: (d: string): Title => ({ main: `${n(d)[1]}월`, year: `${n(d)[0]}년 `, short: `${n(d)[0]}.${n(d)[1]}` }),
   /** Year before the rest. */
   yearFirst: true,
   rule: (r: RuleParts) => {
@@ -119,7 +106,7 @@ const ko = {
 
   // Event dialog
   newRoutine: "새 루틴", editRoutine: "루틴 편집", title: "제목",
-  repeats: (rule: string) => `반복: ${rule}. 아래 날짜는 첫 회차이며, 바꾸면 모든 회차가 함께 옮겨집니다.`,
+  repeats: (rule: string) => `반복: ${rule}. 시작 날짜는 첫 회차이며, 바꾸면 모든 회차가 함께 옮겨집니다.`,
   allDay: "종일", startDate: "시작 날짜", startTime: "시작 시각", lastDate: "마지막 날짜", endDate: "끝 날짜", endTime: "끝 시각",
   location: "장소", notes: "메모",
   color: "색", noColor: "색 없음", colorNames: ["빨강", "주황", "노랑", "초록", "청록", "파랑", "보라", "분홍"],
@@ -128,7 +115,8 @@ const ko = {
   deleteWhich: (title: string) => `'${title}' 루틴에서 무엇을 삭제할까요?`,
   deleteFromDay: (d: string) => `${d}부터 이후 전부`,
   hide: "루틴 숨기기", unhide: "숨긴 루틴 다시 보이기", hidden: "숨김 · ", skipThis: (d: string) => `${d}만 건너뛰기`,
-  skippedDays: (k: number) => `건너뛴 날 ${k}개`, restoreDay: (d: string) => `${d} 되살리기`, restoreHint: "날짜를 누르고 저장하면 다시 보입니다.",
+  skipDay: "제외할 날", skipAdd: "추가", skipNone: "이 날은 루틴이 없습니다.", skipAlready: "이미 제외한 날입니다.",
+  skippedDays: (k: number) => `제외한 날 ${k}개`, restoreDay: (d: string) => `${d} 되살리기`, restoreHint: "날짜를 누르면 되살립니다. 저장을 눌러야 반영됩니다.",
   selfOverlap: "한 번의 일정이 다음 반복과 겹쳐서 같은 날에 여러 번 표시됩니다. '한 번이 하루 넘게 이어짐'을 끄거나 마지막 날짜를 앞당기세요. 루틴을 멈출 날은 '반복 종료'에서 고릅니다.",
   routines: (k: number) => `반복 루틴 ${k}개`,
   ended: "끝남 · ",
@@ -167,6 +155,11 @@ const ko = {
   priorityNames: { "": "없음", high: "높음", normal: "보통", low: "낮음" } as Record<"" | "high" | "normal" | "low", string>,
   memo: "메모", newMemo: "새 메모", memoPlaceholder: "적고 Enter", noTasks: "날짜 없는 할 일이 없습니다.",
   doneCount: (k: number) => `완료 ${k}개`,
+  doneSelect: "선택", doneSelectAll: "전체 선택", doneSelectNone: "전체 해제",
+  doneDeleteN: (k: number) => `${k}개 삭제`,
+  doneDeleteQ: (k: number) => `선택한 ${k}개를 삭제할까요? 앱에서는 되돌릴 수 없어요.`,
+  donePick: (title: string) => `${title || "제목 없음"} 삭제할 항목으로 선택`,
+  cardColor: (title: string) => `${title || "제목 없음"} 색 바꾸기`,
   dueBy: (d: string, late: boolean) => `${koMd(d)}까지${late ? " (지남)" : ""}`,
   doing: "진행 중", highPriority: "중요도 높음", lowPriority: "중요도 낮음",
 
@@ -190,8 +183,10 @@ const ko = {
   connectedMsg: "저장했습니다. 지금 GitHub에서 받아옵니다.",
   disconnectedMsg: "연결을 해제했습니다. 저장된 토큰을 지웠습니다.",
   failed: (e: string) => `실패했습니다: ${e}`,
-  window: "창", autostart: "Windows 시작 시 실행", devNoAutostart: " (개발 모드에서는 등록 안 됨)",
+  look: "화면", window: "시작과 종료", autostart: "Windows 시작 시 실행", devNoAutostart: " (개발 모드에서는 등록 안 됨)",
   opacity: (v: number) => `배경 불투명도 ${v}%`,
+  calColors: "달력 테마",
+  calThemes: { default: "기본", white: "하양", cream: "크림", blossom: "벚꽃", sprout: "새싹", sky: "하늘", ink: "먹", night: "밤바다", forest: "숲" } as Record<string, string>,
   cellMemo: "칸 메모 수정 방식", cellMemoDialog: "대화상자", cellMemoPopover: "칸 위 팝오버",
   cellMemoHint: "대화상자는 가운데에 떠서 아이콘 위에 보입니다. 팝오버는 해당 날짜 칸 위에서 바로 고치지만 바탕화면 아이콘 뒤에 놓일 수 있습니다.",
   diary: "일기", diaryDates: "일기 날짜",
@@ -237,7 +232,7 @@ const ko = {
   agentPrompt: (repo: string) =>
     `내 일정은 비공개 GitHub 저장소 ${repo}에 있어. 일정, 할 일, 일기를 읽거나 고치기 전에 그 저장소의 AGENT_GUIDE.md를 먼저 읽고 그대로 따라 줘. ` +
     `commit 메시지는 네 이름으로 시작해 줘 (예: "Pickle: add 치과 예약"). ` +
-    `가이드의 일기 담당 agent가 너라면, 매일 밤 23:00(내 시간대)에 가이드 8장대로 일기를 쓰는 루틴을 만들어 줘. ` +
+    `가이드의 일기 담당 agent가 너라면, 매일 00:00(내 시간대)에 가이드 8장대로 방금 끝난 어제의 일기를 쓰는 루틴을 만들어 줘. ` +
     `휴대폰 앱의 agent라면 매일 20:00(내 시간대)에 가이드 9장대로 오늘 일정 체크리스트를 알려 주고 더할 내용이 있는지 묻는 루틴도 만들어 줘.`,
   opacityHint: "100%보다 낮으면 흐린 글자와 경고색을 진하게 바꿉니다. 바탕화면 때문에 글자가 잘 안 보이면 값을 올리세요.",
   trayNote: "창을 닫으면 트레이로 내려갑니다. 끝내려면 트레이 아이콘 메뉴에서 종료를 누르세요.",
@@ -248,7 +243,7 @@ const ko = {
   clearOffline: "GitHub에 연결돼 있지 않아 지운 일정과 할 일은 되살릴 수 없습니다.",
   clearUnsynced: " 지금 올리지 못한 변경이 있습니다. 올리기에 실패하면 그 변경은 사라집니다.",
   clearedMsg: "로컬 사본을 지웠습니다.",
-  keyboard: "키보드",
+  keyboard: "키보드 사용법",
   keys: [
     ["방향키", "날짜 이동 (달력의 날짜에 포커스가 있을 때)"],
     ["PageUp / PageDown", "이전 / 다음 달 (주·5주 보기에서는 주)"],
@@ -284,21 +279,10 @@ const en: typeof ko = {
   md: enMd,
   longDate: (d: string) => en_({ weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(utc(d)),
   dayHeading: (d: string) => en_({ weekday: "long", month: "short", day: "numeric" }).format(utc(d)),
-  weekDay: (d: string) => `${n(d)[2]} ${EN_DOW[utc(d).getUTCDay()]}`,
   monthTitle: (d: string): Title => ({
     main: en_({ month: "long" }).format(utc(d)),
     year: ` ${n(d)[0]}`,
     short: `${enMon.format(utc(d))} ${n(d)[0]}`,
-  }),
-  weekTitle: (a: string, b: string): Title => ({
-    main: `${enMd(a)} – ${a.slice(5, 7) === b.slice(5, 7) ? n(b)[2] : enMd(b)}`,
-    year: `, ${n(a)[0]}`,
-    short: `${n(a)[1]}/${n(a)[2]} – ${a.slice(5, 7) === b.slice(5, 7) ? n(b)[2] : `${n(b)[1]}/${n(b)[2]}`}`,
-  }),
-  rollingTitle: (a: string, b: string): Title => ({
-    main: `${enMd(a)} – ${enMd(b)}`,
-    year: n(a)[0] === n(b)[0] ? `, ${n(a)[0]}` : `, ${n(a)[0]} – ${n(b)[0]}`,
-    short: `${n(a)[1]}/${n(a)[2]} – ${n(b)[1]}/${n(b)[2]}`,
   }),
   yearFirst: false,
   rule: (r: RuleParts) => {
@@ -356,7 +340,7 @@ const en: typeof ko = {
   lineLabel: (d: string, i: number) => `${enMd(d)} task, line ${i}`,
 
   newRoutine: "New routine", editRoutine: "Edit routine", title: "Title",
-  repeats: (rule: string) => `Repeats: ${rule}. The dates below are the first occurrence; changing them moves every occurrence.`,
+  repeats: (rule: string) => `Repeats: ${rule}. The start date is the first occurrence; changing it moves every occurrence.`,
   allDay: "All day", startDate: "Start date", startTime: "Start time", lastDate: "Last day", endDate: "End date", endTime: "End time",
   location: "Location", notes: "Notes",
   color: "Color", noColor: "No color", colorNames: ["Red", "Orange", "Yellow", "Green", "Teal", "Blue", "Purple", "Pink"],
@@ -365,7 +349,8 @@ const en: typeof ko = {
   deleteWhich: (title: string) => `What should be deleted from '${title}'?`,
   deleteFromDay: (d: string) => `This and all after (from ${d})`,
   hide: "Hide routine", unhide: "Show hidden routine", hidden: "Hidden · ", skipThis: (d: string) => `Skip ${d} only`,
-  skippedDays: (k: number) => `${k} skipped day${k === 1 ? "" : "s"}`, restoreDay: (d: string) => `Restore ${d}`, restoreHint: "Press a date, then save to show it again.",
+  skipDay: "Day to skip", skipAdd: "Add", skipNone: "The routine isn't on this day.", skipAlready: "This day is already skipped.",
+  skippedDays: (k: number) => `${k} skipped day${k === 1 ? "" : "s"}`, restoreDay: (d: string) => `Restore ${d}`, restoreHint: "Press a date to restore it. Changes apply when you save.",
   selfOverlap: "Each occurrence runs into the next, so the routine shows several times on one day. Turn off 'lasts more than one day' or bring the last day closer. Set when the routine stops under 'Repeat ends'.",
   routines: (k: number) => `${k} repeating routine${k === 1 ? "" : "s"}`,
   ended: "Ended · ",
@@ -401,6 +386,11 @@ const en: typeof ko = {
   priorityNames: { "": "None", high: "High", normal: "Normal", low: "Low" },
   memo: "Memo", newMemo: "New memo", memoPlaceholder: "Type and press Enter", noTasks: "No undated tasks.",
   doneCount: (k: number) => `${k} done`,
+  doneSelect: "Select", doneSelectAll: "Select all", doneSelectNone: "Select none",
+  doneDeleteN: (k: number) => `Delete ${k}`,
+  doneDeleteQ: (k: number) => `Delete the ${k} selected? This can't be undone in the app.`,
+  donePick: (title: string) => `${title || "Untitled"} select to delete`,
+  cardColor: (title: string) => `Change color of ${title || "Untitled"}`,
   dueBy: (d: string, late: boolean) => `Due ${enMd(d)}${late ? " (overdue)" : ""}`,
   doing: "In progress", highPriority: "High priority", lowPriority: "Low priority",
 
@@ -423,8 +413,10 @@ const en: typeof ko = {
   connectedMsg: "Saved. Fetching from GitHub now.",
   disconnectedMsg: "Disconnected. The saved token was deleted.",
   failed: (e: string) => `Failed: ${e}`,
-  window: "Window", autostart: "Start with Windows", devNoAutostart: " (not registered in dev mode)",
+  look: "Display", window: "Start and quit", autostart: "Start with Windows", devNoAutostart: " (not registered in dev mode)",
   opacity: (v: number) => `Background opacity ${v}%`,
+  calColors: "Calendar theme",
+  calThemes: { default: "Default", white: "White", cream: "Cream", blossom: "Blossom", sprout: "Sprout", sky: "Sky", ink: "Ink", night: "Night sea", forest: "Forest" },
   cellMemo: "Day memo editing", cellMemoDialog: "Dialog", cellMemoPopover: "Popover on the cell",
   cellMemoHint: "The dialog opens in the middle, above desktop icons. The popover edits on the day cell itself but may sit behind desktop icons.",
   diary: "Diary", diaryDates: "Diary dates",
@@ -470,7 +462,7 @@ const en: typeof ko = {
   agentPrompt: (repo: string) =>
     `My calendar lives in the private GitHub repo ${repo}. Before reading or changing any event, task or diary, read AGENT_GUIDE.md in that repo and follow it exactly. ` +
     `Start every commit message with your name (e.g. "Pickle: add dentist appointment"). ` +
-    `If the guide names you as the diary writer, set up a routine that writes the diary every night at 23:00 in my timezone, as section 8 of the guide says. ` +
+    `If the guide names you as the diary writer, set up a routine that writes the diary of the day that just ended (yesterday) every day at 00:00 in my timezone, as section 8 of the guide says. ` +
     `If you run in a phone app, also set up a routine at 20:00 in my timezone that sends today's checklist and asks whether I want to add anything, as section 9 of the guide says.`,
   opacityHint: "Below 100%, faint text and warning colors turn darker. If the wallpaper makes text hard to read, raise the value.",
   trayNote: "Closing the window sends it to the tray. To quit, choose Quit from the tray icon's menu.",
@@ -481,7 +473,7 @@ const en: typeof ko = {
   clearOffline: "Not connected to GitHub, so deleted events and tasks can't be recovered.",
   clearUnsynced: " Some changes couldn't be uploaded. If the upload fails, they are lost.",
   clearedMsg: "Local copy deleted.",
-  keyboard: "Keyboard",
+  keyboard: "Keyboard shortcuts",
   keys: [
     ["Arrow keys", "Move between days (when a day has focus)"],
     ["PageUp / PageDown", "Previous / next month (week in week and 5-week views)"],

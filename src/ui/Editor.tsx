@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { setLang, type Lang } from "../i18n";
 import type { Event, Task } from "../model";
 import { DayEditor } from "./Calendar";
+import { cellTone } from "./cellColor";
 import type { Draft } from "./dayList";
 import type { MemoBox } from "./memoBox";
 
 /** `dpr`: the calendar's pixel ratio. `box` is in its CSS pixels, and this window may still be on another monitor (other scale) when first shown. */
-interface Job { day: string; at: number | "end"; tasks: Task[]; events: Event[]; box: MemoBox; lang: Lang; dpr: number; n: number }
+interface Job { day: string; at: number | "end"; tasks: Task[]; events: Event[]; box: MemoBox; lang: Lang; dpr: number; cell?: { bg?: string; line?: string }; n: number }
 
 /** The page of the memo window (editor.rs). The pinned calendar sits under the desktop icons and gets only replayed clicks;
  *  this is an ordinary window above them, so typing, caret, double and triple click selection are the real thing.
@@ -51,7 +52,9 @@ export function EditorApp() {
   };
   return (
     // A press on a checkbox must not take the caret from the text line (same as the in-page popover).
-    <div class="editor-win" style={{ "--min-h": `${job.box.minH}px`, "--max-h": `${job.box.maxH}px` }}
+    // The cell colours picked in Settings: this window covers a cell, so it takes the fill, the lines and the text palette that suits them.
+    <div class={`editor-win${job.cell?.bg ? ` tone-${cellTone(job.cell.bg)}` : ""}`}
+      style={{ "--min-h": `${job.box.minH}px`, "--max-h": `${job.box.maxH}px`, "--cell-bg": job.cell?.bg, "--cell-line": job.cell?.line }}
       onMouseDown={(x) => !(x.target as HTMLElement).closest("textarea") && x.preventDefault()}>
       <DayEditor key={job.n} day={job.day} tasks={job.tasks} events={job.events} at={job.at} popover windowed
         onSize={size} onOpen={(e) => void emitTo("main", "editor-open-event", e)} onDone={done} />

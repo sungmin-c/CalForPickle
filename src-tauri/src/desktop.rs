@@ -1,7 +1,7 @@
 //! Pinned = a child of Progman placed right under the icon layer (SHELLDLL_DefView), above the wallpaper WorkerW:
 //! untouched by Win+D. The icon layer takes every click there, so a low-level mouse hook passes left
 //! clicks on empty desktop over the window to the page, which replays them on the element under the pointer. Only
-//! clicks go across (no hover, no dragging). While a dialog or an edit is open the page asks for desktop_raise: the
+//! clicks go across, plus the pointer's moves while a press the page took is held (a drag, take_move); no hover. While a dialog or an edit is open the page asks for desktop_raise: the
 //! window goes above the icons, so it gets real mouse input (a slider drags, nothing is covered by an icon).
 //! tao rewrites GWL_STYLE on any flag change (show, hide, resizable), dropping WS_CHILD, so a watcher re-attaches.
 
@@ -90,10 +90,12 @@ struct State {
     last_down: Option<(u32, i32, i32)>,
     /// A press the page got: (double-click, swallowed). Its release goes the same way.
     pressed: Option<(bool, bool)>,
+    /// Tick of the last pointer move handed to the page (take_move).
+    last_move: u32,
 }
 
 static ST: Mutex<State> = Mutex::new(State {
-    pinned: false, hwnd: 0, rect: Rect { l: 0, t: 0, r: 0, b: 0 }, style: 0, parent: 0, last_down: None, pressed: None,
+    pinned: false, hwnd: 0, rect: Rect { l: 0, t: 0, r: 0, b: 0 }, style: 0, parent: 0, last_down: None, pressed: None, last_move: 0,
 });
 static APP: OnceLock<AppHandle> = OnceLock::new();
 static HOOK: Mutex<H> = Mutex::new(0);
@@ -390,6 +392,29 @@ unsafe fn take_click(down: bool, x: i32, y: i32, time: u32) -> Option<bool> {
     Some(swallow)
 }
 
+/// At most one move per 16 ms (about 60 a second): a mouse reports far more, and each one is a message to the page.
+/// The tick counter wraps every 49 days.
+fn move_due(last: u32, now: u32) -> bool {
+    now.wrapping_sub(last) >= 16
+}
+
+/// While a press the page took is held, tells the page where the pointer is, so it can draw a drag (App.tsx, drag.ts).
+/// Never swallowed. The lock is only tried: a busy lock just drops this move.
+unsafe fn take_move(x: i32, y: i32, time: u32) {
+    let Ok(mut s) = ST.try_lock() else { return };
+    if s.pressed.is_none() || !move_due(s.last_move, time) {
+        return;
+    }
+    s.last_move = time;
+    let r = s.rect;
+    drop(s);
+    let Some(app) = APP.get() else { return };
+    let a = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let _ = a.emit("desktop-move", (x - r.l, y - r.t));
+    });
+}
+
 /// Raised for a dialog the page is the window under the pointer, yet as a child of Progman it still gets no wheel
 /// from Windows: the hook must hand it over then too, or the settings dialog scrolls only by its bar.
 fn wheel_to_page(pinned: bool, inside: bool, over_icons: bool, over_page: bool) -> bool {
@@ -427,6 +452,11 @@ unsafe extern "system" fn on_mouse(code: i32, w: usize, l: isize) -> isize {
             None if w == 0x202 => focus_raised(m.pt.x, m.pt.y),
             _ => {}
         }
+    }
+    // WM_MOUSEMOVE, system-wide: take_move returns at once unless a press the page took is held
+    if code >= 0 && w == 0x200 {
+        let m = &*(l as *const MouseLL);
+        take_move(m.pt.x, m.pt.y, m.time);
     }
     // WM_MOUSEWHEEL: the delta is the high word of mouseData
     if code >= 0 && w == 0x20A {
@@ -502,7 +532,7 @@ pub fn start(app: AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_double, route, set_hook, wheel_to_page};
+    use super::{is_double, move_due, route, set_hook, wheel_to_page};
 
     #[test]
     fn hook_exists_only_while_pinned() {
@@ -533,6 +563,13 @@ mod tests {
         assert!(!wheel_to_page(true, true, false, false)); // another window covers the spot
         assert!(!wheel_to_page(true, false, true, true)); // outside the app
         assert!(!wheel_to_page(false, true, true, true)); // unpinned: Windows delivers it
+    }
+
+    #[test]
+    fn moves_reach_the_page_at_most_every_16_ms() {
+        assert!(move_due(1000, 1016));
+        assert!(!move_due(1000, 1015));
+        assert!(move_due(u32::MAX - 5, 20)); // tick counter wrapped
     }
 
     #[test]

@@ -31,6 +31,16 @@ describe("normalizeSettings", () => {
     expect("cellPopover" in normalizeSettings("{}")).toBe(false);
   });
 
+  it("calendar colours are kept as #RRGGBB upper-case, anything else is dropped", () => {
+    const s = normalizeSettings('{"cellBg": "#fff4d6", "cellLine": "8f8a80"}');
+    expect([s.cellBg, s.cellLine]).toEqual(["#FFF4D6", "#8F8A80"]);
+    for (const bad of ['"red"', '"#fff"', "5", "null", '""']) {
+      const t = normalizeSettings(`{"cellBg": ${bad}, "cellLine": ${bad}}`);
+      expect("cellBg" in t || "cellLine" in t, bad).toBe(false);
+    }
+    expect("cellBg" in normalizeSettings("{}")).toBe(false);
+  });
+
   it("clamps and rounds opacity, rejects wrong types", () => {
     expect(normalizeSettings('{"opacity": -5}').opacity).toBe(MIN_OPACITY);
     expect(normalizeSettings('{"opacity": 10}').opacity).toBe(10);

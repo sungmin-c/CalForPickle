@@ -37,7 +37,7 @@ A minimalist Windows desktop calendar that an AI agent can read and write. Your 
 ```text
 My calendar lives in the private GitHub repo <owner>/<repo>. Before reading or changing any event, task or diary, read AGENT_GUIDE.md in that repo and follow it exactly.
 Start every commit message with your name (e.g. "Pickle: add dentist appointment").
-If the guide names you as the diary writer, set up a routine that writes the diary every night at 23:00 in my timezone, as section 8 of the guide says.
+If the guide names you as the diary writer, set up a routine that writes the diary of the day that just ended (yesterday) every day at 00:00 in my timezone, as section 8 of the guide says.
 ```
 
 6. **Daily diary.** Gear icon → **AI agents** → **Diary writer** (Pickle by default). Only that agent writes `diary/YYYY/MM-DD.md` each night from the day's events and the issues it researched, appending below anything you already wrote that day. The diary follows the app's language.
@@ -47,7 +47,7 @@ If the guide names you as the diary writer, set up a routine that writes the dia
 - **Double-click a day** (or Enter on it): that day's checklist. One line per item, Enter for the next line, Esc saves and leaves.
 - **"+N"** in a full day opens the same checklist with every line.
 - **Click an event** to edit or delete it. A repeating event asks before deleting every occurrence.
-- **Routine**: a new event (title and dates). Below it, every repeating routine; click one to edit it. Repeats are made by Pickle ("every Monday ..."). Each routine in the list can be hidden, edited or deleted, and a single day can be skipped and restored later.
+- **Routine**: a new event (title and dates). Below it, every repeating routine; click one to edit it. Repeats are made by Pickle ("every Monday ..."). Each routine in the list can be hidden, edited or deleted, and single days can be skipped by date (**Day to skip** in the edit window) and restored later.
 - **Book icon** (header): the diary window. Write on the lined page; it saves as you type. Changing text already saved asks for the diary password; ticking a checkbox does not. Put photos anywhere on the page with **Add photo**, drag and drop, or paste (Ctrl+V); drag to move, drag the corner to resize, × to delete (also from the repo). Before upload each photo is redrawn, which drops its location and camera data (EXIF), with the long side cut to 1600px. Search by date (`12/5`, `2026-12-05`) or a word. Gear → **Diary password** asks for a password each time it opens. Diary files stay unencrypted so agents can read them; the password only keeps the window shut on this PC. Forgot it? Sign in to GitHub again from the diary window.
 - **☰** shows the memo panel (tasks without a day). **Gear**: language (한국어 / English; English shows US federal holidays, Korean shows Korean ones), GitHub connection, start with Windows, background opacity, keyboard shortcuts.
 - **Pin** (header, left of the gear): pinned, the calendar sits on the desktop under the icons, fixed in place; wherever no icon covers it, clicks work as usual (buttons, double-clicking a day, typing), while hovering and dragging don't. Spots covered by an icon don't respond, so place it on empty desktop. Unpinned, it is only for moving and resizing (no editing). The whole window must fit on one monitor to pin.

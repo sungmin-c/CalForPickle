@@ -28,6 +28,21 @@
     --sat: #8ab4ff;
   }
 }
+/* With a calendar theme picked in Settings the page takes the palette that reads on its fill, whatever scheme the window is in (cellColor.ts cellTone).
+   Dialogs keep the window's scheme, so they are left out.
+   The values copy the two schemes above; tests/cellColor.test.ts keeps them in step. The memo window's page (Editor.tsx) has no calendar grid, so it carries the class itself. */
+.tone-light > :not(dialog), .editor-win.tone-light, .themes .tone-light {
+  color-scheme: light; color: var(--text); /* body's colour is already computed from the window's palette, so it is set again here */
+  --bg: #f7f5f0; --text: #1a1917; --muted: #6b6862; --line: #d9d4ca; --strong: #8f8a80; --accent: #c23a1b; --tone: #ece8df;
+  --accent-clear: #6e1c0b; --sun: #b02a1a; --sat: #2456b8;
+}
+.tone-dark > :not(dialog), .editor-win.tone-dark, .themes .tone-dark {
+  color-scheme: dark; color: var(--text);
+  --bg: #141312; --text: #eceae5; --muted: #9b978f; --line: #2f2d2a; --strong: #6e6a63; --accent: #f0714f; --tone: #262422;
+  --accent-clear: #ffc4b3; --sun: #ff8f7a; --sat: #8ab4ff;
+}
+/* Fields, chips and lines are mixed from the theme's own fill, so nothing keeps the default's warm paper tint. */
+.tone-light > :not(dialog), .tone-dark > :not(dialog) { --bg: var(--cell-bg); --tone: color-mix(in srgb, var(--text) 8%, var(--cell-bg)); --line: var(--cell-line); }
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
@@ -55,6 +70,8 @@ button.icon { width: 32px; padding: 0; display: inline-grid; place-items: center
 input, select, textarea {
   min-height: 32px; padding: 4px 10px; border: 1px solid var(--strong); border-radius: 8px; background: var(--bg); width: 100%;
 }
+input:not([type="checkbox"], [type="range"]), select { height: 32px; min-width: 0; } /* date and time inputs come out 1px taller and refuse to shrink to their column */
+select { padding-left: 6px; } /* Chromium indents a select's text 4px more than an input's */
 input[type="range"] { padding: 0; border: 0; background: transparent; accent-color: var(--text); cursor: pointer; }
 input[type="checkbox"] { width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: var(--strong); cursor: pointer; } /* gray: --text glared white when checked in dark; --strong is 3:1+ on --bg */
 label { cursor: default; }
@@ -62,7 +79,7 @@ label.check { display: flex; align-items: center; gap: 8px; min-height: 24px; cu
 
 .app {
   display: flex; flex-direction: column; height: 100%;
-  background: color-mix(in srgb, var(--bg) calc(var(--opacity, 1) * 100%), transparent);
+  background: color-mix(in srgb, var(--cell-bg, var(--bg)) calc(var(--opacity, 1) * 100%), transparent);
 }
 /* No title bar (tauri.conf.json): the edge is where you resize, so show it while the pointer is over the window. */
 .app:hover { box-shadow: inset 0 0 0 1px var(--strong); }
@@ -76,7 +93,7 @@ label.check { display: flex; align-items: center; gap: 8px; min-height: 24px; cu
 
 /* Header */
 /* Always one line, down to the 480px minimum window. Narrowing gives up, in order: status words (icon stays),
-   then the manual sync button and the year, then the long title (≤640px); the title alone may shrink, with an ellipsis as the last resort. */
+   then the manual sync button, then the long title (≤760px); the title alone may shrink, with an ellipsis as the last resort. */
 .bar { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .bar > * { flex-shrink: 0; }
 .bar > .nav { flex-shrink: 1; min-width: 0; }
@@ -84,37 +101,45 @@ label.check { display: flex; align-items: center; gap: 8px; min-height: 24px; cu
 .nav > button { flex-shrink: 0; }
 .bar h1 {
   font-size: 18px; font-weight: 650; letter-spacing: -0.01em; margin-left: 8px; font-variant-numeric: tabular-nums;
-  min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  width: 6.2em; min-width: 0; overflow: hidden; text-overflow: ellipsis; /* fixed: the buttons after it stay put from month to month */
+}
+.bar h1:lang(en) { width: 8.2em; }
+.bar .short, .seg .abbr { display: none; }
+@media (max-width: 900px) {
+  .bar h1:lang(en) { width: 5em; }
+  .bar h1:lang(en) :is(.full, .year) { display: none; }
+  .bar h1:lang(en) .short { display: inline; }
 }
 @media (max-width: 1000px) {
   .bar { gap: 6px; padding: 8px 12px; }
   .status .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (max-width: 900px) {
-  .bar .sync-now, .bar .year { display: none; }
+  .bar .sync-now { display: none; }
 }
 @media (max-width: 760px) {
   .bar { padding: 8px; }
   .nav > button:not(.icon), .seg button, .bar > button:not(.icon) { padding: 4px 8px; }
-  .bar h1 { margin-left: 4px; }
+  .bar h1, .bar h1:lang(en) { margin-left: 4px; width: 5em; }
+  .bar h1 :is(.full, .year) { display: none; }
+  .bar h1 .short { display: inline; } /* "2026.12", "Dec 2026" */
   .month .chip time { display: none; }
 }
 @media (max-width: 1000px) {
   .body:not(.no-memo) .month .chip time { display: none; }
 }
-.bar .short, .seg .abbr { display: none; }
-/* 640, not 560: the long week title ("11월 29일 ~ 12월 5일", "Nov 29 – Dec 5") was cut off between 564 and 624px. */
 @media (max-width: 640px) {
-  .bar h1:has(.short) .full, .seg .long { display: none; }
-  .bar .short, .seg .abbr { display: inline; }
+  .seg .long { display: none; }
+  .seg .abbr { display: inline; }
 }
 @media (max-width: 600px) {
   .bar { gap: 4px; }
-  .bar button.icon { width: 24px; } /* "11.29 – 12.5" needs this room at the 480px minimum, with the pin button */
+  .bar button.icon { width: 24px; } /* the title needs this room at the 480px minimum, with the pin button */
 }
-/* English "Routine"/"Today" are wider than the Korean words: "11/29 – 12/5" fits at 480px only with tighter gaps. */
+/* English "Routine"/"Today" are wider than the Korean words: "Dec 2026" fits at 480px only with tighter gaps. */
 @media (max-width: 520px) {
   .bar, .nav { gap: 2px; }
+  .nav > button:not(.icon), .seg button, .bar > button:not(.icon) { padding: 4px 5px; }
 }
 .spacer { flex: 1; }
 .seg { display: inline-flex; }
@@ -142,28 +167,24 @@ label.check { display: flex; align-items: center; gap: 8px; min-height: 24px; cu
 .body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) clamp(180px, 36%, 300px); min-height: 0; overflow: hidden; } /* hidden: the border of the panel while it slides open pokes 1px past the edge */
 .cal { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; overflow: hidden; } /* pinned windows can't scroll: the rows share the height instead (cells fold the rest into "+N") */
 .dow, .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.dow { font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.dow { font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--cell-line, var(--line)); }
 .dow span { padding: 4px 8px 4px 16px; } /* left edge lines up with the day number (cell 8px + .day 6px + glyph) */
 .grid { grid-auto-rows: minmax(0, 1fr); }
-.week { grid-template-rows: minmax(0, 1fr); }
-.week .dow { display: none; }
-.week .grid { grid-auto-rows: minmax(0, 1fr); }
 
-.cell { display: flex; flex-direction: column; gap: 4px; padding: 8px; min-width: 0; min-height: 0; overflow: hidden; cursor: text; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.cell { display: flex; flex-direction: column; gap: 4px; padding: 8px; min-width: 0; min-height: 0; overflow: hidden; cursor: text; border-right: 1px solid var(--cell-line, var(--line)); border-bottom: 1px solid var(--cell-line, var(--line)); }
 .cell:nth-child(7n) { border-right: 0; }
 .day {
   align-self: flex-start; min-height: 28px; min-width: 28px; padding: 0 6px; border: 0; border-radius: 999px;
   font-variant-numeric: tabular-nums; font-weight: 500;
 }
 .day:hover { background: none; } /* the hover circle added nothing; keyboard focus still shows the outline */
-.week .day { border-radius: 8px; }
-.rolling .day { flex: none; } /* "1월 1일" must not shrink under a holiday name: the name ellipsizes instead */
+.day { flex: none; } /* "1월 1일" must not shrink under a holiday name: the name ellipsizes instead */
 .dow .sun, .c0 .day { color: var(--sun); }
 .dow .sat, .c6 .day { color: var(--sat); }
 .hol .day, .holiday { color: var(--sun); } /* holidays are red like Sundays; the name beside the number says why */
 .out .day { color: var(--muted); } /* after the weekend and holiday rules: other-month days stay gray */
 /* Other-month cells recede: tint plus faded content. Fading (not --muted) because translucent mode turns --muted into the text colour. */
-.out { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.out { background-image: linear-gradient(color-mix(in srgb, var(--text) 6%, transparent), color-mix(in srgb, var(--text) 6%, transparent)); } /* an image, so it lies over the cell's fill instead of replacing it */
 .out > :not(dialog, .memo) { opacity: 0.55; } /* the day memo opened from a greyed day must look like any other */
 .dayrow { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .holiday { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -217,7 +238,7 @@ label.check { display: flex; align-items: center; gap: 8px; min-height: 24px; cu
   /* At least the whole cell plus the pop margin, so a short memo still covers its own day instead of floating off one edge. */
   position: absolute; top: -6px; left: -6px; width: max(calc(100% + 12px), 240px); min-height: calc(100% + 12px); max-height: max(min(60vh, 420px), calc(100% + 12px));
   display: flex; flex-direction: column; gap: 4px; padding: 8px; overflow-y: auto; scrollbar-width: none; cursor: auto; /* no bar: it flashed while the window caught up with a growing memo; the wheel still scrolls */
-  border: 1px solid var(--line); border-radius: 8px; background: var(--bg); box-shadow: 0 8px 24px rgb(0 0 0 / 0.22);
+  border: 1px solid var(--cell-line, var(--line)); border-radius: 8px; background: var(--cell-bg, var(--bg)); box-shadow: 0 8px 24px rgb(0 0 0 / 0.22);
   animation: pop 120ms ease-out;
 }
 .c0 .memo { left: 0; }
@@ -243,7 +264,7 @@ html:has(.editor-win) { overflow: hidden; } /* the page itself showed a bar whil
 .hit { position: relative; display: inline-flex; align-items: center; flex: none; width: 24px; min-height: 24px; margin-block: -2px; cursor: pointer; }
 .hit input { margin: 0; }
 
-.tasks { border-left: 1px solid var(--line); overflow: hidden; min-width: 0; }
+.tasks { border-left: 1px solid var(--cell-line, var(--line)); overflow: hidden; min-width: 0; }
 .tasks-in { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px; width: 100%; height: 100%; overflow: auto; }
 .tasks ul { display: grid; gap: 2px; }
 .task { display: flex; gap: 8px; align-items: flex-start; }
@@ -255,6 +276,25 @@ html:has(.editor-win) { overflow: hidden; } /* the page itself showed a bar whil
 .task-title .done { color: var(--muted); text-decoration: line-through; }
 .meta { font-size: 12px; color: var(--muted); }
 .meta.late { color: var(--accent); }
+/* Memo cards (Tasks.tsx): a box each, tinted with the card's colour. A card can be dragged onto a day (drag.ts). */
+.tasks ul.cards { gap: 6px; }
+.card { flex-wrap: wrap; gap: 2px 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--tone); }
+.card.tint { background: color-mix(in srgb, var(--c) 16%, var(--bg)); border-color: color-mix(in srgb, var(--c) 45%, var(--line)); }
+.card.isdone { background: transparent; }
+.card.picked { outline: 2px solid var(--text); outline-offset: -2px; }
+.card .hit { margin: -1px -8px 0 0; }
+.card .task-title { min-height: 24px; margin-block: -1px; padding: 0 2px; }
+.dotbtn { flex: none; width: 24px; height: 24px; min-height: 0; margin-block: -1px; padding: 0; border: 0; display: inline-grid; place-items: center; border-radius: 6px; }
+.dotbtn .dot, .card > .dot { margin: 0; }
+.card > .dot { margin-top: 7px; }
+.card .swatches { flex-basis: 100%; display: grid; grid-template-columns: repeat(5, 24px); padding-top: 4px; }
+.donebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; min-height: 32px; }
+.donebar.end { justify-content: flex-end; }
+.tasks details > .confirm { margin: 4px 0 8px; }
+button.danger:disabled { color: var(--muted); border-color: var(--line); }
+.lifting { opacity: 0.45; }
+.drop { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ghost { position: fixed; left: 0; top: 0; z-index: 10; pointer-events: none; opacity: 0.9; border-radius: 6px; background: var(--bg); box-shadow: 0 8px 24px rgb(0 0 0 / 0.22); } /* the item in the air */
 .empty { color: var(--muted); }
 .hint { color: var(--muted); margin: 0; font-size: 0.9em; }
 .date-ko { color: var(--muted); font-size: 12px; min-height: 18px; }
@@ -263,7 +303,7 @@ details ul { margin-top: 4px; }
 
 /* Dialogs */
 dialog.modal {
-  width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: 20px 24px;
+  width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; scrollbar-width: thin; padding: 20px 24px;
   border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text);
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
 }
@@ -272,28 +312,44 @@ dialog h2 { font-size: 18px; font-weight: 650; margin-bottom: 16px; }
 dialog h3 { font-size: 14px; font-weight: 650; margin-bottom: 8px; }
 dialog section { padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
 dialog form { display: grid; gap: 12px; }
-.field { display: grid; gap: 4px; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .swatch { width: 24px; min-height: 0; height: 24px; padding: 0; border-radius: 50%; border: 1px solid var(--muted); }
 .swatch.none { background: linear-gradient(to top right, transparent calc(50% - 1px), var(--muted) 50%, transparent calc(50% + 1px)); }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
-.row .field { flex: 1; min-width: 120px; }
 .field label, .field .legend { font-size: 13px; font-weight: 500; }
 .field > .seg { justify-self: start; }
-.row { display: flex; flex-wrap: wrap; gap: 12px; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); align-items: start; gap: 12px; } /* equal columns, so fields in stacked rows share their edges */
 .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 4px; }
 .actions .danger:not(:has(+ .danger)) { margin-right: auto; } /* one or two delete buttons stay together on the left */
 .repeat { display: grid; gap: 12px; }
 .repeat .legend { font-size: 13px; font-weight: 500; }
-.repeat .row { align-items: start; }
 .repeat > p[aria-live]:empty { margin-top: -12px; } /* the live region stays in the page but takes no room while empty */
-.every { display: flex; align-items: center; gap: 8px; }
+.every { display: flex; align-items: center; gap: 8px; align-self: end; }
 .every input { width: 72px; }
+.skiprow { display: flex; gap: 8px; }
 .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .chips button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
 .error { color: var(--accent); font-weight: 500; }
 .note { color: var(--muted); font-size: 13px; }
 .confirm { display: grid; gap: 8px; }
+/* Long dialogs scroll under their buttons; messages sit beside the buttons so they are seen wherever the page is scrolled. */
+.modal .foot { position: sticky; bottom: -20px; z-index: 1; align-items: center; margin: 4px -24px -20px; padding: 12px 24px; background: var(--bg); border-top: 1px solid var(--line); }
+.foot > p { flex: 1 1 100%; }
+.foot > p:empty { display: none; }
+.look { display: grid; gap: 16px; }
+.look h3 { margin-bottom: -4px; }
+.help { margin-bottom: 16px; }
+.help::after { content: "▾"; margin-left: 6px; }
+.help[aria-expanded="true"]::after { content: "▴"; }
+.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+/* Each button is a sample: the theme's fill, its lines as two cell edges, its name in the text colour used on it. */
+.themes button {
+  min-height: 44px; border-color: var(--cell-line, var(--strong)); color: var(--text);
+  background: linear-gradient(var(--cell-line, var(--line)) 0 0) 0 12px / 100% 1px no-repeat var(--cell-bg, var(--bg)); padding-top: 14px;
+}
+.themes button[aria-pressed="true"] { outline: 2px solid var(--pick); outline-offset: 2px; font-weight: 650; }
+.themes { --pick: var(--text); }
 .device { display: grid; gap: 8px; }
 /* Monospace keeps look-alike characters apart while the code is typed into GitHub. */
 .device-code { font: 600 28px/1.2 Consolas, ui-monospace, monospace; letter-spacing: 0.08em; user-select: all; }
@@ -306,7 +362,7 @@ dialog section.routines { margin: 16px 0 0; padding: 16px 0 0; border-bottom: 0;
   flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; padding: 4px 6px; border: 0;
   text-align: left; white-space: normal;
 }
-.keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; font-size: 13px; }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin-bottom: 24px; font-size: 13px; }
 .keys dt { font-weight: 600; }
 
 /* Diary window (Diary.tsx): dates on the left, the picked day on the right, each scrolling on its own. */
@@ -380,4 +436,7 @@ dialog section.routines { margin: 16px 0 0; padding: 16px 0 0; border-bottom: 0;
 /* Narrow windows: the panel stays on the right and narrows with the window; nothing stacks or scrolls the body. */
 @media (max-width: 760px) {
   .bar h1 { font-size: 16px; }
+}
+@media (max-width: 520px) {
+  .bar h1:lang(en) { font-size: 14px; }
 }

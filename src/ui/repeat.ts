@@ -124,6 +124,10 @@ export function overlapsItself(e: Event): boolean {
   return occ.some((o, i) => i > 0 && instant(o.start) < instant(occ[i - 1].end));
 }
 
+/** True when the routine has an occurrence starting on `day` (a date in the series' zone, like exdates), skipped or not. */
+export const occursOn = (e: Event, day: string): boolean =>
+  expand([{ ...e, exdates: [] }], addDays(day, -1), addDays(day, 2)).some((o) => o.start.slice(0, 10) === day);
+
 /** True when the chosen day does not exist in every month (29-31), or a yearly Feb 29: those occurrences are skipped (D6). */
 export const skipsMonths = (f: RepeatForm, start: string): boolean =>
   (f.freq === "MONTHLY" && f.mode === "date" && (f.monthDay ?? startDay(start)) >= 29) || (f.freq === "YEARLY" && start.slice(5, 10) === "02-29");

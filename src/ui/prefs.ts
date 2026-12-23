@@ -1,5 +1,6 @@
 /** App settings in %APPDATA%\CalForPickle\settings.json. Not part of the synced data layer. */
 import type { Lang } from "../i18n";
+import { parseHex } from "./cellColor";
 
 export interface Rect {
   x: number;
@@ -20,6 +21,9 @@ export interface Settings {
   theme?: "light" | "dark";
   /** Window background opacity in percent, MIN_OPACITY..100. */
   opacity: number;
+  /** Day cell fill and the lines round the calendar, "#RRGGBB". Missing: the window's own colours. */
+  cellBg?: string;
+  cellLine?: string;
   /** The first-run note about autostart was dismissed. */
   introSeen?: boolean;
   /** Double-clicking a day opens its memo in a small popover over the cell instead of a dialog. */
@@ -76,6 +80,10 @@ export function normalizeSettings(raw: string | null): Settings {
       : 100,
   };
   if (o.theme === "light" || o.theme === "dark") s.theme = o.theme;
+  for (const k of ["cellBg", "cellLine"] as const) {
+    const c = typeof o[k] === "string" ? parseHex(o[k]) : undefined;
+    if (c) s[k] = c;
+  }
   if (o.introSeen === true) s.introSeen = true;
   if (o.memoOpen === true) s.memoOpen = true;
   if (o.view === "month" || o.view === "week" || o.view === "rolling") s.view = o.view;

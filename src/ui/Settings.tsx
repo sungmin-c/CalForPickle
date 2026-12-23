@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { tr, type Lang } from "../i18n";
 import { Modal } from "./Dialogs";
 import { DEFAULT_DIARY_WRITER } from "../agentGuide";
+import { cellTone, THEMES } from "./cellColor";
 import { isWriterName, MIN_OPACITY, type Settings } from "./prefs";
 
 const NAME = /^[A-Za-z0-9._-]+$/; // same rule as the Rust side
@@ -26,6 +27,8 @@ export function SettingsDialog(p: {
   onDiaryWriter: (name: string) => Promise<void>;
   /** `save` is false while dragging (preview only) and true when the value is committed. */
   onOpacity: (v: number, save: boolean) => void;
+  /** Both undefined: the default theme. */
+  onCellColors: (c: Partial<Pick<Settings, "cellBg" | "cellLine">>) => void;
   onClose: () => void;
 }) {
   const [owner, setOwner] = useState(p.settings.owner ?? "");
@@ -33,6 +36,7 @@ export function SettingsDialog(p: {
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [showKeys, setShowKeys] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const writer = p.settings.diaryWriter ?? DEFAULT_DIARY_WRITER;
   const PRESETS = [DEFAULT_DIARY_WRITER, "Muse"];
@@ -107,24 +111,71 @@ export function SettingsDialog(p: {
 
   return (
     <Modal title={tr.settings} onClose={p.onClose}>
-      {/* Both languages in the label, so it can be found whichever one is showing. */}
-      {/* Buttons, not a <select>: pinned, clicks arrive as script events (desktop.rs), which never open a native dropdown. */}
-      <section class="field">
-        <span id="set-lang" class="legend">{tr.language}</span>
-        <div class="seg" role="group" aria-labelledby="set-lang">
-          {([["ko", "한국어"], ["en", "English"]] as [Lang, string][]).map(([v, l]) => (
-            <button key={v} type="button" lang={v} aria-pressed={p.settings.lang === v} onClick={() => p.onLang(v)}>{l}</button>
-          ))}
+      <button type="button" class="help" aria-expanded={showKeys} aria-controls="set-keys" onClick={() => setShowKeys(!showKeys)}>{tr.keyboard}</button>
+      {showKeys && (
+        <dl id="set-keys" class="keys">
+          {tr.keys.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}
+        </dl>
+      )}
+
+      {/* How it looks comes first; set-up that is done once (start, GitHub, agent, local copy) is below, reached by scrolling. */}
+      <section class="look" aria-labelledby="set-look">
+        <h3 id="set-look">{tr.look}</h3>
+        {/* Both languages in the label, so it can be found whichever one is showing. */}
+        {/* Buttons, not a <select>: pinned, clicks arrive as script events (desktop.rs), which never open a native dropdown. */}
+        <div class="field">
+          <span id="set-lang" class="legend">{tr.language}</span>
+          <div class="seg" role="group" aria-labelledby="set-lang">
+            {([["ko", "한국어"], ["en", "English"]] as [Lang, string][]).map(([v, l]) => (
+              <button key={v} type="button" lang={v} aria-pressed={p.settings.lang === v} onClick={() => p.onLang(v)}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <div class="field">
+          <span id="set-theme" class="legend">{tr.theme}</span>
+          <div class="seg" role="group" aria-labelledby="set-theme">
+            {([[undefined, tr.themeSystem], ["light", tr.themeLight], ["dark", tr.themeDark]] as [Settings["theme"], string][]).map(([v, l]) => (
+              <button key={l} type="button" aria-pressed={p.settings.theme === v} onClick={() => p.onTheme(v)}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <div class="field">
+          <span id="set-cal" class="legend">{tr.calColors}</span>
+          <div class="themes" role="group" aria-labelledby="set-cal">
+            {THEMES.map((t) => (
+              <button key={t.id} type="button" class={t.bg && `tone-${cellTone(t.bg)}`} style={{ "--cell-bg": t.bg ?? "initial", "--cell-line": t.line ?? "initial" }} // initial: not the current theme's, inherited from .app
+                aria-pressed={p.settings.cellBg === t.bg && p.settings.cellLine === t.line}
+                onClick={() => p.onCellColors({ cellBg: t.bg, cellLine: t.line })}>{tr.calThemes[t.id]}</button>
+            ))}
+          </div>
+        </div>
+        <div class="field">
+          <label for="set-opacity">{tr.opacity(p.settings.opacity)}</label>
+          <input id="set-opacity" type="range" min={MIN_OPACITY} max={100} step={1} value={p.settings.opacity}
+            aria-describedby="set-opacity-hint"
+            onInput={(e) => p.onOpacity(Number(e.currentTarget.value), false)}
+            onChange={(e) => p.onOpacity(Number(e.currentTarget.value), true)} />
+          <p id="set-opacity-hint" class="note">{tr.opacityHint}</p>
+        </div>
+        <div class="field">
+          <span id="set-cell" class="legend">{tr.cellMemo}</span>
+          <div class="seg" role="group" aria-labelledby="set-cell" aria-describedby="set-cell-hint">
+            {([[false, tr.cellMemoDialog], [true, tr.cellMemoPopover]] as [boolean, string][]).map(([v, l]) => (
+              <button key={String(v)} type="button" aria-pressed={!!p.settings.cellPopover === v} onClick={() => p.onCellPopover(v)}>{l}</button>
+            ))}
+          </div>
+          <p id="set-cell-hint" class="note">{tr.cellMemoHint}</p>
         </div>
       </section>
 
-      <section class="field">
-        <span id="set-theme" class="legend">{tr.theme}</span>
-        <div class="seg" role="group" aria-labelledby="set-theme">
-          {([[undefined, tr.themeSystem], ["light", tr.themeLight], ["dark", tr.themeDark]] as [Settings["theme"], string][]).map(([v, l]) => (
-            <button key={l} type="button" aria-pressed={p.settings.theme === v} onClick={() => p.onTheme(v)}>{l}</button>
-          ))}
-        </div>
+      <section aria-labelledby="set-win">
+        <h3 id="set-win">{tr.window}</h3>
+        <label class="check">
+          <input type="checkbox" checked={p.settings.autostart} onChange={(e) => p.onAutostart(e.currentTarget.checked)} />
+          {tr.autostart}
+          {!import.meta.env.PROD && tr.devNoAutostart}
+        </label>
+        <p class="note">{tr.trayNote}</p>
       </section>
 
       <section aria-labelledby="set-gh">
@@ -224,34 +275,6 @@ export function SettingsDialog(p: {
         </div>
       </section>
 
-      <section aria-labelledby="set-win">
-        <h3 id="set-win">{tr.window}</h3>
-        <label class="check">
-          <input type="checkbox" checked={p.settings.autostart} onChange={(e) => p.onAutostart(e.currentTarget.checked)} />
-          {tr.autostart}
-          {!import.meta.env.PROD && tr.devNoAutostart}
-        </label>
-        <div class="field">
-          <label for="set-opacity">{tr.opacity(p.settings.opacity)}</label>
-          <input id="set-opacity" type="range" min={MIN_OPACITY} max={100} step={1} value={p.settings.opacity}
-            aria-describedby="set-opacity-hint"
-            onInput={(e) => p.onOpacity(Number(e.currentTarget.value), false)}
-            onChange={(e) => p.onOpacity(Number(e.currentTarget.value), true)} />
-          <p id="set-opacity-hint" class="note">{tr.opacityHint}</p>
-        </div>
-        <p class="note">{tr.trayNote}</p>
-      </section>
-
-      <section class="field">
-        <span id="set-cell" class="legend">{tr.cellMemo}</span>
-        <div class="seg" role="group" aria-labelledby="set-cell" aria-describedby="set-cell-hint">
-          {([[false, tr.cellMemoDialog], [true, tr.cellMemoPopover]] as [boolean, string][]).map(([v, l]) => (
-            <button key={String(v)} type="button" aria-pressed={!!p.settings.cellPopover === v} onClick={() => p.onCellPopover(v)}>{l}</button>
-          ))}
-        </div>
-        <p id="set-cell-hint" class="note">{tr.cellMemoHint}</p>
-      </section>
-
       <section aria-labelledby="set-local">
         <h3 id="set-local">{tr.localCopy}</h3>
         <p class="note">{tr.localCopyNote}</p>
@@ -276,15 +299,8 @@ export function SettingsDialog(p: {
         )}
       </section>
 
-      <section aria-labelledby="set-keys">
-        <h3 id="set-keys">{tr.keyboard}</h3>
-        <dl class="keys">
-          {tr.keys.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}
-        </dl>
-      </section>
-
-      <p class="note" role="status">{msg}</p>
-      <div class="actions">
+      <div class="actions foot">
+        <p class="note" role="status">{msg}</p>
         <button type="button" onClick={p.onClose}>{tr.closeButton}</button>
       </div>
     </Modal>

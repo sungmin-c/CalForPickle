@@ -5,7 +5,7 @@ import type { Event, Priority, Status, Task } from "../model";
 import { describeRule } from "../recur";
 import { addMonths, fromForm, longDate, toForm, weekday, type EventForm } from "./dates";
 import { Dot, Eye, EyeOff, Pencil, Trash } from "./icons";
-import { defaultRepeat, deleteFrom, formToRule, nextRule, overlapsItself, repeatError, ruleToForm, seriesDate, skipsMonths, startDay, startNth, type RepeatForm } from "./repeat";
+import { defaultRepeat, deleteFrom, formToRule, nextRule, occursOn, overlapsItself, repeatError, ruleToForm, seriesDate, skipsMonths, startDay, startNth, type RepeatForm } from "./repeat";
 
 /** Native modal dialog: the page behind is inert (focus stays inside); Esc or a click on the backdrop closes it.
  *  only closes when press and release both land outside, so a drag out of a text field keeps it open. */
@@ -68,18 +68,22 @@ function RepeatFields(p: { rep: RepeatForm; start: string; onChange: (r: RepeatF
   const [before, after] = rep.freq === "NONE" ? ["", ""] : tr.every(rep.freq);
   return (
     <>
-      <Field id="rp-freq" label={tr.repeat}>
-        <select id="rp-freq" value={rep.freq} onChange={(e) => set({ freq: e.currentTarget.value as RepeatForm["freq"] })}>
-          {FREQS.map((f) => <option key={f} value={f}>{tr.freqNames[f]}</option>)}
-        </select>
-      </Field>
+      <div class="row">
+        <Field id="rp-freq" label={tr.repeat}>
+          <select id="rp-freq" value={rep.freq} onChange={(e) => set({ freq: e.currentTarget.value as RepeatForm["freq"] })}>
+            {FREQS.map((f) => <option key={f} value={f}>{tr.freqNames[f]}</option>)}
+          </select>
+        </Field>
+        {rep.freq !== "NONE" && (
+          <label class="every">
+              {before}
+              <input id="rp-n" type="number" min={1} max={999} required aria-label={tr.interval} value={Number.isNaN(rep.interval) ? "" : rep.interval} onInput={num("interval")} />
+              {after}
+            </label>
+        )}
+      </div>
       {rep.freq !== "NONE" && (
         <>
-          <label class="every">
-            {before}
-            <input id="rp-n" type="number" min={1} max={999} required aria-label={tr.interval} value={Number.isNaN(rep.interval) ? "" : rep.interval} onInput={num("interval")} />
-            {after}
-          </label>
           {rep.freq === "WEEKLY" && (
             <div class="field" role="group" aria-labelledby="rp-days">
               <span id="rp-days" class="legend">{tr.weekdays}</span>
@@ -158,7 +162,7 @@ function RepeatFields(p: { rep: RepeatForm; start: string; onChange: (r: RepeatF
 }
 
 /** Dot colors on offer, in tr.colorNames order. model.ts keeps colors upper-case. */
-const SWATCHES = ["#F12424", "#F28C1E", "#E6B800", "#1A7F37", "#1CA9A9", "#2456B8", "#8A4FFF", "#E0489B"];
+export const SWATCHES = ["#F12424", "#F28C1E", "#E6B800", "#1A7F37", "#1CA9A9", "#2456B8", "#8A4FFF", "#E0489B"];
 
 export function EventDialog(p: {
   event: Event; isNew: boolean; day?: string; routines: Event[]; ended: Set<string>;
@@ -177,6 +181,8 @@ export function EventDialog(p: {
   });
   const [color, setColor] = useState(p.event.color);
   const [skipped, setSkipped] = useState(p.event.exdates ?? []);
+  const [skipDay, setSkipDay] = useState(""); // typed, not added yet
+  const [skipError, setSkipError] = useState("");
   const [error, setError] = useState("");
   const set = (k: keyof EventForm) => (e: Input) => setF({ ...f, [k]: e.currentTarget.value });
   // Repeat form; null = the stored rule is one the form can't draw (shown read-only, saved as written unless replaced).
@@ -194,6 +200,16 @@ export function EventDialog(p: {
   const start = seriesDate(now);
   const rule = rep && rep.freq !== "NONE" && !repeatError(rep, start) ? formToRule(rep, start) : "";
 
+  /** Why the typed day can't be skipped, or "". */
+  const skipProblem = (e: Event) => (skipped.includes(skipDay) ? tr.skipAlready : occursOn(e, skipDay) ? "" : tr.skipNone);
+  const recurrence = rep ? rule : p.event.recurrence; // as shown now; "" while the repeat has an error
+  const addSkip = () => {
+    if (!skipDay || !recurrence) return;
+    const bad = skipProblem({ ...now, recurrence });
+    setSkipError(bad);
+    if (!bad) (setSkipped([...skipped, skipDay].sort()), setSkipDay(""));
+  };
+
   const submit = (ev: SubmitEvent) => {
     ev.preventDefault();
     const out = fromForm(form, p.event);
@@ -204,12 +220,24 @@ export function EventDialog(p: {
     if (next) out.recurrence = next;
     else delete out.recurrence;
     if (next && overlapsItself(out)) return setError(tr.selfOverlap);
-    if (skipped.length) out.exdates = skipped;
+    // A day typed but not added yet counts too: pressing save must not drop it silently.
+    const pending = next && skipDay && !skipped.includes(skipDay) ? [skipDay] : [];
+    if (pending.length && skipProblem(out)) return setError(`${tr.skipDay}: ${skipProblem(out)}`);
+    const exdates = [...skipped, ...pending].sort();
+    if (next && exdates.length) out.exdates = exdates;
     else delete out.exdates;
     if (color) out.color = color;
     else delete out.color;
     p.onSave(out);
   };
+
+  // The end date gets its own row; without one the end time sits beside the start time.
+  const ownEnd = !repeating || multi;
+  const endTime = (
+    <Field id="ev-et" label={tr.endTime}>
+      <input id="ev-et" type="time" value={f.endTime} required onInput={set("endTime")} />
+    </Field>
+  );
 
   return (
     <Modal title={p.isNew ? tr.newRoutine : tr.editRoutine} onClose={p.onClose}>
@@ -257,6 +285,7 @@ export function EventDialog(p: {
               <input id="ev-st" type="time" value={f.startTime} required onInput={set("startTime")} />
             </Field>
           )}
+          {!f.allDay && !ownEnd && endTime}
         </div>
         {repeating && (
           <label class="check">
@@ -264,19 +293,15 @@ export function EventDialog(p: {
             {tr.multiDay}
           </label>
         )}
-        <div class="row">
-          {(!repeating || multi) && (
+        {ownEnd && (
+          <div class="row">
             <Field id="ev-ed" label={f.allDay ? tr.lastDate : tr.endDate}>
               <input id="ev-ed" type="date" value={f.endDate} required onInput={set("endDate")} />
               <DateKo d={f.endDate} />
             </Field>
-          )}
-          {!f.allDay && (
-            <Field id="ev-et" label={tr.endTime}>
-              <input id="ev-et" type="time" value={f.endTime} required onInput={set("endTime")} />
-            </Field>
-          )}
-        </div>
+            {!f.allDay && endTime}
+          </div>
+        )}
         <div class="repeat">
           {rep ? (
             <RepeatFields rep={rep} start={start} onChange={setRep} />
@@ -292,18 +317,30 @@ export function EventDialog(p: {
           {/* Live preview: the same sentence the routine list shows. */}
           <p class="hint" aria-live="polite">{rule && tr.repeats(describeRule(rule, now.start, now.tz))}</p>
         </div>
-        {!p.isNew && p.event.recurrence && skipped.length > 0 && (
-          <details>
-            <summary>{tr.skippedDays(skipped.length)}</summary>
-            <div class="chips">
-              {skipped.map((x) => (
-                <button key={x} type="button" aria-label={tr.restoreDay(tr.longDate(x))} onClick={() => setSkipped(skipped.filter((v) => v !== x))}>
-                  {tr.longDate(x)}
-                </button>
-              ))}
+        {recurrence && (
+          <div class="field">
+            <label for="ev-skip">{tr.skipDay}</label>
+            <div class="skiprow">
+              <input id="ev-skip" type="date" value={skipDay} aria-describedby={skipError ? "ev-skip-bad" : undefined} aria-invalid={!!skipError}
+                onInput={(e) => (setSkipDay(e.currentTarget.value), setSkipError(""))}
+                onKeyDown={(e) => e.key === "Enter" && skipDay && (e.preventDefault(), addSkip())} />
+              <button type="button" disabled={!skipDay} onClick={addSkip}>{tr.skipAdd}</button>
             </div>
-            <p class="hint">{tr.restoreHint}</p>
-          </details>
+            {skipError ? <p id="ev-skip-bad" class="error" role="alert">{skipError}</p> : <DateKo d={skipDay} />}
+            {skipped.length > 0 && (
+              <>
+                <span class="legend">{tr.skippedDays(skipped.length)}</span>
+                <div class="chips">
+                  {skipped.map((x) => (
+                    <button key={x} type="button" aria-label={tr.restoreDay(tr.longDate(x))} onClick={() => setSkipped(skipped.filter((v) => v !== x))}>
+                      {tr.longDate(x)} ×
+                    </button>
+                  ))}
+                </div>
+                <p class="hint">{tr.restoreHint}</p>
+              </>
+            )}
+          </div>
         )}
         {/* New events are title + date only; editing still shows what Pickle may have written. */}
         {!p.isNew && (
@@ -316,7 +353,6 @@ export function EventDialog(p: {
             </Field>
           </>
         )}
-        {error && <p class="error" role="alert">{error}</p>}
         {confirmDelete ? (
           <div class="confirm" role="group" aria-labelledby="del-q">
             <p id="del-q">{p.day ? tr.deleteWhich(p.event.title) : tr.confirmDeleteRoutine(p.event.title)}</p>
@@ -335,7 +371,8 @@ export function EventDialog(p: {
             </div>
           </div>
         ) : (
-          <div class="actions">
+          <div class="actions foot">
+            {error && <p class="error" role="alert">{error}</p>}
             {!p.isNew && (
               <button type="button" class="danger"
                 onClick={() => (p.event.recurrence ? setConfirmDelete(true) : p.onSave({ ...p.event, deleted: true }))}>
@@ -430,7 +467,7 @@ export function TaskDialog(p: { task: Task; onSave: (t: Task) => void; onClose: 
         <Field id="tk-notes" label={tr.notes}>
           <textarea id="tk-notes" rows={3} value={t.notes} onInput={(e) => setT({ ...t, notes: e.currentTarget.value })} />
         </Field>
-        <div class="actions">
+        <div class="actions foot">
           <button type="button" class="danger" onClick={() => p.onSave({ ...p.task, deleted: true })}>{tr.delete}</button>
           <button type="button" onClick={p.onClose}>{tr.cancel}</button>
           <button type="submit" class="primary">{tr.save}</button>

@@ -22,7 +22,7 @@ export function reflow(old: Draft[], lines: string[], blank: () => Draft): Draft
   return [...old.slice(0, a), ...mid, ...old.slice(old.length - b)];
 }
 
-const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+export const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const rank = (t: Task) => (t.status === "done" ? 1 : 0);
 
 /** That day's live tasks in display order: open before done, then order, then unordered (imported) by title. */

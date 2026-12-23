@@ -1,7 +1,7 @@
 import type { Lang } from "./i18n";
 
 export const GUIDE_PATH = "AGENT_GUIDE.md";
-const MARKER = "<!-- agent-guide v15 -->";
+const MARKER = "<!-- agent-guide v16 -->";
 export const DEFAULT_DIARY_WRITER = "Pickle";
 
 /** The repo guide is app-owned: any difference from what this app would write (old version, other diary writer) is rewritten. */
@@ -132,8 +132,8 @@ Do not edit. A summary of the next 14 days of events and open tasks; a repeating
 - The user also writes in these files from the app, and may rewrite any of it, your part included.
 - Language: ${DIARY_LANG[o.lang]}.
 - One file per day: \`diary/YYYY/MM-DD.md\`, the user's local date.
-- The writer runs a daily routine at 23:00 in the user's timezone: write today's file, and also any missing file of the previous 7 days. The user sets up this routine in the writer agent's own app.
-- Append only. If today's file already exists, add your sections at its end after one blank line, without front matter: never change, move or remove text that is there, unless the user asks. Append once a day: if your sections are already in the file, leave it. A missing day of the previous 7 days means no file at all.
+- The writer runs a daily routine at 00:00 in the user's timezone: write the file of the day that just ended (yesterday), and also any missing file of the 7 days before it. The user sets up this routine in the writer agent's own app.
+- Append only. If that day's file already exists, add your sections at its end after one blank line, without front matter: never change, move or remove text that is there, unless the user asks. Append once a day: if your sections are already in the file, leave it. A missing day of those 7 days means no file at all.
 - Send the \`sha\` you read with the file. On a conflict (409), read the file again and append to its new text.
 - Gather, for that day: its events (occurrences of repeating ones too) and tasks with that \`due\` and their status; the news and issues the writer researched that day (its own briefing routines); the user's own notes in those items. Write only what these sources show. Leave out a section with nothing in it.
 - Write tasks as checkboxes, \`- [x]\` done and \`- [ ]\` not done; the user ticks them in the app.
