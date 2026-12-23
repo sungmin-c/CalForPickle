@@ -5,6 +5,7 @@ mod files;
 mod github;
 mod oauth;
 mod secret;
+mod touchpad;
 
 use std::time::Duration;
 use tauri::{

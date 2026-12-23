@@ -471,6 +471,7 @@ unsafe extern "system" fn on_mouse(code: i32, w: usize, l: isize) -> isize {
 /// Call once from setup. The mouse hook comes with desktop_pin.
 pub fn start(app: AppHandle) {
     let _ = APP.set(app.clone());
+    crate::touchpad::start(take_wheel);
     // Not on the main thread: a child of Progman shares explorer's input queue, and events queued there waited out
     // explorer's busy spell while it loaded the new wallpaper (measured: 200 ms late, the main thread itself idle).
     // A thread without windows gets them at once; its SetWindowPos reaches the main thread as a sent message.
