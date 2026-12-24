@@ -1,7 +1,7 @@
 import type { Lang } from "./i18n";
 
 export const GUIDE_PATH = "AGENT_GUIDE.md";
-const MARKER = "<!-- agent-guide v17 -->";
+const MARKER = "<!-- agent-guide v18 -->";
 export const DEFAULT_DIARY_WRITER = "Pickle";
 
 /** The repo guide is app-owned: any difference from what this app would write (old version, other diary writer) is rewritten. */
@@ -93,6 +93,13 @@ Task (\`data/tasks.json\`, array):
 - \`tz\`: IANA timezone the time was entered in (e.g. \`"America/New_York"\`). When present, occurrences follow that zone's daylight saving and keep the same clock time. When absent, the offset of \`start\` is fixed for every occurrence. Never on all-day events.
 - \`exdates\`: array of skipped occurrence dates (\`"YYYY-MM-DD"\`, in the event's \`tz\`, else the \`start\` offset). To delete one occurrence, add its date here and update \`updatedAt\`. Omit the key when empty.
 - \`doneDates\`: array of occurrences the user finished, each by the date it starts on (same form and timezone as \`exdates\`). To check one done add its date, to uncheck it remove the date, and update \`updatedAt\`; keep the other dates. Repeating events only. Omit the key when empty.
+- **Changing one occurrence** (another time, title or place for one date only; applies to any request, not just the check-in). Events have no per-date override, so:
+  1. If the user did not say whether they mean only that day or the whole series, ask first.
+  2. Only that day: add the occurrence's original date to \`exdates\` and update \`updatedAt\`. Leave the event's \`start\`, \`end\` and \`recurrence\` as they are.
+  3. In the same commit, add a task (section 2) with \`due\` = the day it now happens. Copy \`color\`. For a timed event, \`title\` starts with start and end time: \`"18:00–19:00 Meeting · Gangnam Stn exit 2"\`. If only the start moves, keep the original length. All-day: no time.
+  4. If that date was in \`doneDates\`, remove it and set the task's \`status\` to \`"done"\`.
+  5. To change that day again, edit this task; do not add another.
+  - To only cancel that day, do step 2 and add no task.
 - \`hidden\`: \`true\` keeps a repeating event off the calendar and \`upcoming.json\` without deleting it (the user's "hide"). It goes after \`exdates\` and \`doneDates\`. Omit the key when not hidden; leave it as is when present. To skip a single day use \`exdates\`, not this.
 - \`color\`: color dot before the title, \`"#RRGGBB"\` (6 hex digits). Never put HTML (\`<font>\` etc.) in a title; use this key. Any other format makes the app hold back merging that file.
 - Omit \`color\`, \`tz\`, \`due\`, \`priority\`, \`order\`, \`openOrder\` when they have no value. Always write every other key (empty value \`""\`).
@@ -168,6 +175,6 @@ sources: [calendar, news]
 - Send the user one message: today's events (occurrences of repeating ones too) and tasks with \`due\` today as a checklist, \`- [x]\` done and \`- [ ]\` not done, then ask in one line whether they want to check, change or add anything. Read the source files if \`upcoming.json\` is not from today.
 - Write nothing before the user answers. Then change only what the answer says (sections 2 to 5): set a task they did to \`"status": "done"\` (\`"todo"\` if they say they did not), change its title or time, and add each new item as a task due today. Delete only when they explicitly ask to. If they do not answer, do nothing and do not ask again.
 - A repeating event they did: add the date today's occurrence starts on to its \`doneDates\` (remove it if they say they did not). An event without \`recurrence\` has no done state: write nothing for it.
-- Before changing a repeating event, ask whether they mean only today (add today to \`exdates\` and write today's version as a new task due today) or the whole series.
+- Before changing a repeating event, ask whether they mean only today or the whole series (only today: section 3, "Changing one occurrence").
 `;
 }
