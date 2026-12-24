@@ -48,6 +48,19 @@ describe("7. upcoming", () => {
     ]);
   });
 
+  it("marks only the occurrences checked done", () => {
+    const u = generateUpcoming(
+      [
+        ev({ id: "d", start: "2026-11-14", end: "2026-11-15", allDay: true, recurrence: "FREQ=DAILY;COUNT=4", doneDates: ["2026-11-16"] }),
+        ev({ id: "once", start: "2026-11-20", end: "2026-11-21", allDay: true, doneDates: ["2026-11-20"] }),
+      ],
+      [],
+      now,
+    );
+    expect(u.events.map((e) => [e.start, e.done])).toEqual([["2026-11-15", undefined], ["2026-11-16", true], ["2026-11-17", undefined], ["2026-11-20", undefined]]);
+    expect(u.events[0]).not.toHaveProperty("done");
+  });
+
   it("keeps open tasks (undated last), drops done and deleted, omits notes", () => {
     const u = generateUpcoming(
       [],

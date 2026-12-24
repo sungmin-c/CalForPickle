@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Event, Task } from "../model";
 import { holidayName, usHolidayName } from "../holidays";
 import { lang, tr, type Title } from "../i18n";
-import { expand } from "../recur";
+import { expand, isDone } from "../recur";
 import { addDays, addMonths, byTime, monthDays, onDay, rollingDays, timeLabel, weekDays } from "./dates";
 import { clampLines, commitEdit, dayList, fitRows, reflow, settle, toggleDone, type Draft } from "./dayList";
 import { Modal } from "./Dialogs";
@@ -28,6 +28,8 @@ export function Calendar(p: {
   onSelect: (d: string) => void;
   onSaveTasks: (t: Task[]) => void;
   onOpen: (e: Event) => void;
+  /** One occurrence of a routine checked done or not. */
+  onCheck: (occ: Event, done: boolean) => void;
   onEditing: (on: boolean) => void;
   /** Edit a day in a popover over its cell instead of a dialog. */
   popover: boolean;
@@ -78,6 +80,7 @@ export function Calendar(p: {
         if (refocus) setTimeout(() => document.querySelector<HTMLElement>(`[data-day="${day}"]`)?.focus());
       }),
       listen<Event>("editor-open-event", ({ payload }) => latest.current.onOpen(payload)),
+      listen<{ occ: Event; done: boolean }>("editor-check-event", ({ payload: { occ, done } }) => latest.current.onCheck(occ, done)),
     ];
     return () => subs.forEach((s) => void s.then((off) => off()));
   }, [p.editorWin]);
@@ -157,7 +160,13 @@ export function Calendar(p: {
             edit && p.popover && !p.editorWin && "pop", i % 7 === 0 && "c0", i % 7 >= 5 && "east", i % 7 === 6 && "c6", rows > 2 && i >= days.length - 14 && "south",
             i >= days.length - 7 && "last"];
           const chip = (e: Event, t: number) => (
-            <li key={`${e.id}:${e.start}`}>
+            <li key={`${e.id}:${e.start}`} class={e.recurrence ? (isDone(e) ? "chip-row done" : "chip-row") : undefined}>
+              {e.recurrence && (
+                <label class="hit" onClick={(x) => x.stopPropagation()} onDblClick={(x) => x.stopPropagation()}>
+                  <input type="checkbox" tabIndex={t} checked={isDone(e)} aria-label={tr.doneLabel(e.title)}
+                    onChange={(x) => p.onCheck(e, x.currentTarget.checked)} />
+                </label>
+              )}
               <button type="button" class={`chip${e.allDay ? " all" : ""}`} tabIndex={t}
                 onClick={(x) => (x.stopPropagation(), p.onOpen(e))} onDblClick={(x) => x.stopPropagation()}>
                 <Dot color={e.color} />
@@ -215,7 +224,7 @@ export function Calendar(p: {
               </ul>
               {edit && !p.editorWin && (
                 // Dialog (or popover): it can sit above the desktop icons; leaving it (Esc, Tab, a click outside) saves like leaving the lines did.
-                <DayEditor key={d} day={d} tasks={lines} at={edit.at} events={list} popover={p.popover} onOpen={p.onOpen}
+                <DayEditor key={d} day={d} tasks={lines} at={edit.at} events={list} popover={p.popover} onOpen={p.onOpen} onCheck={p.onCheck}
                   onDone={(drafts, refocusDay, opened) => {
                     setEditing(null);
                     const changed = commitEdit(d, opened, latest.current.tasks, drafts);
@@ -234,7 +243,7 @@ export function Calendar(p: {
 
 /** One input per line, bound to the task id, so an edit never has to guess which task a line was. Ends on Esc, Tab or focus leaving the lines. */
 export function DayEditor(p: {
-  day: string; tasks: Task[]; events: Event[]; at: number | "end"; popover: boolean; onOpen: (e: Event) => void; onDone: (d: Draft[], refocusDay: boolean, opened: Task[]) => void;
+  day: string; tasks: Task[]; events: Event[]; at: number | "end"; popover: boolean; onOpen: (e: Event) => void; onCheck: (occ: Event, done: boolean) => void; onDone: (d: Draft[], refocusDay: boolean, opened: Task[]) => void;
   /** In its own window (Editor.tsx): there is no "outside" to press, the edit ends when the window loses focus. onSize reports the memo's height. */
   windowed?: boolean; onSize?: (cssHeight: number) => void;
 }) {
@@ -307,7 +316,14 @@ export function DayEditor(p: {
       {p.events.length > 0 && (
         <ul class="day-events">
           {p.events.map((e) => (
-            <li key={`${e.id}:${e.start}`}>
+            <li key={`${e.id}:${e.start}`} class={isDone(e) ? "done" : undefined}>
+              {/* Not part of the lines: it saves at once, and the caret goes back to the text. */}
+              {e.recurrence && (
+                <label class="hit" onMouseDown={(x) => x.preventDefault()}>
+                  <input type="checkbox" tabIndex={-1} checked={isDone(e)} aria-label={tr.doneLabel(e.title)}
+                    onChange={(x) => (p.onCheck(e, x.currentTarget.checked), area.current?.focus())} />
+                </label>
+              )}
               {/* Save the lines, close, then open the routine: two editors must not be open at once. */}
               <button type="button" class="ev-open" onMouseDown={(x) => x.preventDefault()} onClick={() => (finish(false), p.onOpen(e))}>
                 <Dot color={e.color} />{!e.allDay && <time>{timeLabel(e)}</time>}{e.title || tr.untitled}
@@ -319,7 +335,10 @@ export function DayEditor(p: {
       {/* All lines are one text, so a drag, copy or delete runs across lines. The invisible list under the text has one item per
           task: it sets the height (it wraps like the text) and carries each line's checkbox. */}
       <div class="lines editing" ref={box}
-        onFocusOut={(ev) => !p.popover && !box.current?.contains(ev.relatedTarget as Node | null) && finish(false)}>
+        onFocusOut={(ev) => {
+          const to = ev.relatedTarget as HTMLElement | null;
+          if (!p.popover && !box.current?.contains(to) && !to?.closest(".day-events .hit")) finish(false);
+        }}>
         <div class="stack">
           <ul class="mirror">
             {rows.map((r, i) => (

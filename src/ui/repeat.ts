@@ -128,6 +128,14 @@ export function overlapsItself(e: Event): boolean {
 export const occursOn = (e: Event, day: string): boolean =>
   expand([{ ...e, exdates: [] }], addDays(day, -1), addDays(day, 2)).some((o) => o.start.slice(0, 10) === day);
 
+/** The routine with its occurrence starting on `day` (a date in the series' zone, like exdates) checked done or not. */
+export function setDone(e: Event, day: string, done: boolean): Event {
+  const { doneDates = [], ...rest } = e;
+  const next = doneDates.filter((d) => d !== day);
+  if (done) next.push(day);
+  return next.length ? { ...rest, doneDates: next.sort() } : rest;
+}
+
 /** True when the chosen day does not exist in every month (29-31), or a yearly Feb 29: those occurrences are skipped (D6). */
 export const skipsMonths = (f: RepeatForm, start: string): boolean =>
   (f.freq === "MONTHLY" && f.mode === "date" && (f.monthDay ?? startDay(start)) >= 29) || (f.freq === "YEARLY" && start.slice(5, 10) === "02-29");

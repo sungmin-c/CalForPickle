@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { agentGuide } from "../src/agentGuide";
 
 const AGENT_GUIDE = agentGuide({ diaryWriter: "Pickle", lang: "ko" });
-import { expand, parseRule } from "../src/recur";
+import { expand, isDone, parseRule } from "../src/recur";
 import { addDays } from "../src/ui/dates";
-import { defaultRepeat, deleteFrom, formToRule, nextRule, occursOn, repeatError, ruleToForm, skipsMonths } from "../src/ui/repeat";
+import { defaultRepeat, deleteFrom, formToRule, nextRule, occursOn, repeatError, ruleToForm, setDone, skipsMonths } from "../src/ui/repeat";
 import type { Event } from "../src/model";
 import { ev } from "./fixtures";
 
@@ -220,6 +220,30 @@ describe("delete this and later (deleteFrom)", () => {
   it("the result is still a rule the form draws, ending on a date", () => {
     const r = cut(routine("FREQ=WEEKLY;BYDAY=MO;COUNT=5"), "2026-11-30");
     expect(ruleToForm(r.recurrence!, MON)).toMatchObject({ end: "until", until: "2026-11-29" });
+  });
+});
+
+describe("setDone / isDone (one occurrence checked done)", () => {
+  const done = (e: Event, from: string, to: string) => expand([e], from, to).filter(isDone).map((o) => o.start);
+  it("checks and unchecks one date; the key goes with the last one", () => {
+    const e = ev({ id: "r", start: MON, end: addDays(MON, 1), allDay: true, recurrence: "FREQ=DAILY" });
+    const two = setDone(setDone(e, "2026-11-18", true), "2026-11-17", true);
+    expect(two.doneDates).toEqual(["2026-11-17", "2026-11-18"]);
+    expect(setDone(two, "2026-11-17", true).doneDates).toEqual(two.doneDates); // same answer when sent twice
+    expect(done(two, MON, "2026-11-20")).toEqual(["2026-11-17", "2026-11-18"]);
+    expect(setDone(setDone(two, "2026-11-17", false), "2026-11-18", false)).toEqual(e);
+    expect(e).not.toHaveProperty("doneDates"); // the stored series is not changed in place
+  });
+  it("a multi-day occurrence is one check, on its first day", () => {
+    const e = ev({ id: "r", start: MON, end: addDays(MON, 3), allDay: true, recurrence: "FREQ=WEEKLY", doneDates: [MON] });
+    expect(done(e, "2026-11-18", "2026-11-19")).toEqual([MON]);
+  });
+  it("reads the date in the series' own zone, like exdates", () => {
+    const e = ev({ id: "r", start: "2026-11-16T20:00:00-05:00", end: "2026-11-16T21:00:00-05:00", tz: "America/New_York", recurrence: "FREQ=DAILY", doneDates: ["2026-11-17"] });
+    expect(done(e, "2026-11-16", "2026-11-22")).toEqual(["2026-11-17T20:00:00-05:00"]);
+  });
+  it("an event that does not repeat has no done state", () => {
+    expect(isDone(ev({ id: "x", start: MON, end: addDays(MON, 1), allDay: true, doneDates: [MON] }))).toBe(false);
   });
 });
 

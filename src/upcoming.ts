@@ -1,5 +1,5 @@
 import { instant, type Event, type Task } from "./model";
-import { expand, overlaps } from "./recur";
+import { expand, isDone, overlaps } from "./recur";
 import { addDays } from "./ui/dates";
 import { dateIn, stampIn } from "./zone";
 
@@ -10,7 +10,7 @@ export interface Upcoming {
   generatedAt: string;
   from: string;
   to: string;
-  events: Pick<Event, "id" | "title" | "start" | "end" | "allDay" | "location">[];
+  events: (Pick<Event, "id" | "title" | "start" | "end" | "allDay" | "location"> & { done?: true })[];
   tasks: Pick<Task, "id" | "title" | "status" | "due" | "priority">[];
 }
 
@@ -26,7 +26,10 @@ export function generateUpcoming(events: Event[], tasks: Task[], now: Date): Upc
   const evs = expand(events.filter((e) => !e.deleted && !e.hidden), from, to)
     .filter((e) => overlaps(e, from, to))
     .sort((a, b) => startOf(a) - startOf(b) || byId(a, b))
-    .map(({ id, title, start, end, allDay, location }) => ({ id, title, start, end, allDay, location }));
+    .map((e) => {
+      const { id, title, start, end, allDay, location } = e;
+      return { id, title, start, end, allDay, location, ...(isDone(e) && { done: true as const }) };
+    });
 
   const tks = tasks
     .filter((t) => !t.deleted && t.status !== "done")

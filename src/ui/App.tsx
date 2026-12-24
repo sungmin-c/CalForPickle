@@ -11,6 +11,7 @@ import { createSync, TASKS_PATH, tauriLocal, tauriRemote, type Remote, type Sync
 import { Calendar, shift, type View } from "./Calendar";
 import { cellTone, MOTIF, motifOf, motifUrl } from "./cellColor";
 import { routineList } from "../recur";
+import { setDone } from "./repeat";
 import { rollingDays, today } from "./dates";
 import { wheelTarget } from "./dayList";
 import { EventDialog, newEvent, TaskDialog } from "./Dialogs";
@@ -465,6 +466,10 @@ export function App() {
           editorWin={editorReady && !!settings.alwaysBottom && !!settings.cellPopover}
           cell={{ bg: settings.cellBg, line: settings.cellLine }}
           onSaveTasks={saveTasks}
+          onCheck={(occ, done) => {
+            const e = sync.events().find((x) => x.id === occ.id && !x.deleted);
+            if (e) void sync.saveEvent(setDone(e, occ.start.slice(0, 10), done)).then(bump);
+          }}
           // An occurrence is a copy with shifted dates: edit the stored series, remember which day was clicked.
           onOpen={(e) => setEditEvent({ event: sync.events().find((x) => x.id === e.id) ?? e, isNew: false, day: e.start.slice(0, 10) })} />
         <TaskPanel tasks={sync.tasks()} today={now} onSave={saveTask} onSaveTasks={saveTasks} onOpen={setEditTask} />

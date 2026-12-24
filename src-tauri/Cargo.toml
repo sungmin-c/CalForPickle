@@ -1,6 +1,6 @@
 [package]
 name = "calforpickle"
-version = "0.1.9"
+version = "0.1.10"
 description = "CalForPickle"
 authors = []
 edition = "2024"

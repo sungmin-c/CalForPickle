@@ -1,7 +1,7 @@
 import type { Lang } from "./i18n";
 
 export const GUIDE_PATH = "AGENT_GUIDE.md";
-const MARKER = "<!-- agent-guide v16 -->";
+const MARKER = "<!-- agent-guide v17 -->";
 export const DEFAULT_DIARY_WRITER = "Pickle";
 
 /** The repo guide is app-owned: any difference from what this app would write (old version, other diary writer) is rewritten. */
@@ -54,6 +54,7 @@ Event (\`data/events/YYYY-MM.json\`, array):
   "tz": "Asia/Seoul",
   "recurrence": "FREQ=WEEKLY;BYDAY=MO",
   "exdates": ["2026-11-23"],
+  "doneDates": ["2026-11-30"],
   "location": "",
   "notes": "",
   "updatedAt": "2026-11-15T10:00:00.000+09:00",
@@ -91,7 +92,8 @@ Task (\`data/tasks.json\`, array):
   - **Rules the form cannot draw** (e.g. \`BYMONTH\` on DAILY, WEEKLY or MONTHLY, \`BYMONTHDAY=1,15\`, \`BYDAY=1MO,3MO\`, \`BYMONTHDAY=-2\`, \`UNTIL\` with a time, YEARLY on another month and day than start) still expand in the app. But when the user opens such a rule in the editor it shows as a read-only sentence, and changing it means setting the whole repeat again. Prefer the shapes above.
 - \`tz\`: IANA timezone the time was entered in (e.g. \`"America/New_York"\`). When present, occurrences follow that zone's daylight saving and keep the same clock time. When absent, the offset of \`start\` is fixed for every occurrence. Never on all-day events.
 - \`exdates\`: array of skipped occurrence dates (\`"YYYY-MM-DD"\`, in the event's \`tz\`, else the \`start\` offset). To delete one occurrence, add its date here and update \`updatedAt\`. Omit the key when empty.
-- \`hidden\`: \`true\` keeps a repeating event off the calendar and \`upcoming.json\` without deleting it (the user's "hide"). It goes after \`exdates\`. Omit the key when not hidden; leave it as is when present. To skip a single day use \`exdates\`, not this.
+- \`doneDates\`: array of occurrences the user finished, each by the date it starts on (same form and timezone as \`exdates\`). To check one done add its date, to uncheck it remove the date, and update \`updatedAt\`; keep the other dates. Repeating events only. Omit the key when empty.
+- \`hidden\`: \`true\` keeps a repeating event off the calendar and \`upcoming.json\` without deleting it (the user's "hide"). It goes after \`exdates\` and \`doneDates\`. Omit the key when not hidden; leave it as is when present. To skip a single day use \`exdates\`, not this.
 - \`color\`: color dot before the title, \`"#RRGGBB"\` (6 hex digits). Never put HTML (\`<font>\` etc.) in a title; use this key. Any other format makes the app hold back merging that file.
 - Omit \`color\`, \`tz\`, \`due\`, \`priority\`, \`order\`, \`openOrder\` when they have no value. Always write every other key (empty value \`""\`).
 - All-day: \`start\`/\`end\` are \`"YYYY-MM-DD"\`, \`end\` is the day after (exclusive; a one-day event ends the next day). Shows on the same date in any timezone.
@@ -118,7 +120,7 @@ If an event's \`start\` moves to another month, remove it from the old month fil
 
 ## 6. upcoming.json
 
-Do not edit. A summary of the next 14 days of events and open tasks; a repeating event has one line per occurrence (\`id\` is the original event's). To change an occurrence, change the original event. The app rebuilds it daily at 07:00 and whenever it pushes. If you changed events/tasks yourself, or the date of \`generatedAt\` is not today (in the user's timezone), read the source files instead (the summary is not refreshed while the app is off).
+Do not edit. A summary of the next 14 days of events and open tasks; a repeating event has one line per occurrence (\`id\` is the original event's), with \`"done": true\` when that occurrence is in \`doneDates\`. To change an occurrence, change the original event. The app rebuilds it daily at 07:00 and whenever it pushes. If you changed events/tasks yourself, or the date of \`generatedAt\` is not today (in the user's timezone), read the source files instead (the summary is not refreshed while the app is off).
 
 ## 7. Format
 
@@ -136,7 +138,7 @@ Do not edit. A summary of the next 14 days of events and open tasks; a repeating
 - Append only. If that day's file already exists, add your sections at its end after one blank line, without front matter: never change, move or remove text that is there, unless the user asks. Append once a day: if your sections are already in the file, leave it. A missing day of those 7 days means no file at all.
 - Send the \`sha\` you read with the file. On a conflict (409), read the file again and append to its new text.
 - Gather, for that day: its events (occurrences of repeating ones too) and tasks with that \`due\` and their status; the news and issues the writer researched that day (its own briefing routines); the user's own notes in those items. Write only what these sources show. Leave out a section with nothing in it.
-- Write tasks as checkboxes, \`- [x]\` done and \`- [ ]\` not done; the user ticks them in the app.
+- Write tasks as checkboxes, \`- [x]\` done and \`- [ ]\` not done; the user ticks them in the app. An occurrence of a repeating event that is in \`doneDates\` is \`- [x]\` too; any other event is a plain line.
 - Never put passwords, tokens, account or card numbers in a diary.
 - Keep it light. Template:
 
@@ -163,7 +165,9 @@ sources: [calendar, news]
 ## 9. Evening check-in
 
 - Every agent the user chats with on a phone runs a daily routine at 20:00 in the user's timezone, so the diary has material. The user sets up this routine in the agent's own app.
-- Send the user one message: today's events (occurrences of repeating ones too) and tasks with \`due\` today as a checklist, \`- [x]\` done and \`- [ ]\` not done, then ask in one line whether they want to add anything. Read the source files if \`upcoming.json\` is not from today.
-- Write nothing before the user answers. Then add each new item as a task due today (section 2, then sections 4 and 5), or tick or edit an existing one only if asked. If they do not answer, do nothing and do not ask again.
+- Send the user one message: today's events (occurrences of repeating ones too) and tasks with \`due\` today as a checklist, \`- [x]\` done and \`- [ ]\` not done, then ask in one line whether they want to check, change or add anything. Read the source files if \`upcoming.json\` is not from today.
+- Write nothing before the user answers. Then change only what the answer says (sections 2 to 5): set a task they did to \`"status": "done"\` (\`"todo"\` if they say they did not), change its title or time, and add each new item as a task due today. Delete only when they explicitly ask to. If they do not answer, do nothing and do not ask again.
+- A repeating event they did: add the date today's occurrence starts on to its \`doneDates\` (remove it if they say they did not). An event without \`recurrence\` has no done state: write nothing for it.
+- Before changing a repeating event, ask whether they mean only today (add today to \`exdates\` and write today's version as a new task due today) or the whole series.
 `;
 }

@@ -160,6 +160,9 @@ export function expand(events: Event[], from: string, to: string): Event[] {
   return out;
 }
 
+/** Whether an occurrence from `expand` is checked done. Events that don't repeat have no done state. */
+export const isDone = (occ: Event): boolean => !!occ.recurrence && !!occ.doneDates?.includes(occ.start.slice(0, 10));
+
 /** No occurrence left from today on. ponytail: looks 10 years ahead; a rule with no UNTIL/COUNT never ends. */
 export function hasEnded(e: Event, today: string): boolean {
   const r = parseRule(e.recurrence!);

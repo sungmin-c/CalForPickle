@@ -14,6 +14,7 @@ export interface Event {
   tz?: string; // IANA zone the times were entered in; repeats follow its DST. Absent: the fixed offset of start
   recurrence?: string; // RRULE body, e.g. "FREQ=WEEKLY;BYDAY=MO" (src/recur.ts subset)
   exdates?: string[]; // skipped occurrence dates "YYYY-MM-DD" in the series' zone (src/zone.ts zoneOf)
+  doneDates?: string[]; // occurrences checked done, by start date; same form and zone as exdates
   hidden?: boolean; // kept in the routine list, left off the calendar and upcoming.json
   location: string;
   notes: string;
@@ -38,7 +39,7 @@ export interface Task {
 export type Item = Event | Task;
 
 // Key order is the on-disk order (DESIGN §4.1). Changing it reorders every line in the repo.
-const EVENT_KEYS = ["id", "title", "color", "start", "end", "allDay", "tz", "recurrence", "exdates", "hidden", "location", "notes", "updatedAt", "deleted"] as const;
+const EVENT_KEYS = ["id", "title", "color", "start", "end", "allDay", "tz", "recurrence", "exdates", "doneDates", "hidden", "location", "notes", "updatedAt", "deleted"] as const;
 const TASK_KEYS = ["id", "title", "color", "status", "due", "priority", "order", "openOrder", "notes", "updatedAt", "deleted"] as const;
 const STATUSES = ["todo", "doing", "done"];
 const PRIORITIES = ["high", "normal", "low"];
@@ -137,10 +138,11 @@ export function normalizeEvent(raw: unknown): Event {
       fail(`recurrence on ${e.id}: ${(err as Error).message}`);
     }
   }
-  if (o.exdates !== undefined) {
-    const x = o.exdates;
-    if (!Array.isArray(x) || !x.every((d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d))) fail(`exdates on ${e.id}`);
-    if (x.length) e.exdates = [...new Set(x as string[])].sort();
+  for (const k of ["exdates", "doneDates"] as const) {
+    const x = o[k];
+    if (x === undefined) continue;
+    if (!Array.isArray(x) || !x.every((d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d))) fail(`${k} on ${e.id}`);
+    if (x.length) e[k] = [...new Set(x as string[])].sort();
   }
   if (o.hidden === true) e.hidden = true;
   return e;

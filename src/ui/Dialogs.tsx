@@ -226,6 +226,7 @@ export function EventDialog(p: {
     const exdates = [...skipped, ...pending].sort();
     if (next && exdates.length) out.exdates = exdates;
     else delete out.exdates;
+    if (!next) delete out.doneDates;
     if (color) out.color = color;
     else delete out.color;
     p.onSave(out);

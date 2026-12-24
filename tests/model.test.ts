@@ -100,6 +100,22 @@ describe("6. serialization", () => {
     expect(serializeEvents(parseEvents(`[{${base}}]`))).not.toContain("recurrence");
   });
 
+  it("events: doneDates after exdates, sorted and deduped, omitted when empty, file held on a bad value", () => {
+    const base = '"id":"e","start":"2026-11-02","end":"2026-11-03","allDay":true,"recurrence":"FREQ=DAILY","updatedAt":"2026-11-15T10:00:00.000+09:00"';
+    const out = serializeEvents(parseEvents(`[{${base},"doneDates":["2026-11-16","2026-11-09","2026-11-16"],"exdates":["2026-11-10"],"hidden":true}]`));
+    expect(out).toContain(`"exdates": [
+      "2026-11-10"
+    ],
+    "doneDates": [
+      "2026-11-09",
+      "2026-11-16"
+    ],
+    "hidden"`);
+    expect(serializeEvents(parseEvents(`[{${base},"doneDates":[]}]`))).not.toContain("doneDates");
+    expect(() => parseEvents(`[{${base},"doneDates":["20261109"]}]`)).toThrow();
+    expect(() => parseEvents(`[{${base},"doneDates":"2026-11-09"}]`)).toThrow();
+  });
+
   it("holds the file on a rule the app cannot expand or a bad exdate", () => {
     const base = '"id":"e","start":"2026-11-02","end":"2026-11-03","updatedAt":"2026-11-15T10:00:00.000+09:00"';
     expect(() => parseEvents(`[{${base},"recurrence":"FREQ=YEARLY;BYDAY=4TH"}]`)).toThrow();

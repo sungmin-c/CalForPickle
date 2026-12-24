@@ -211,6 +211,12 @@ label.check { display: flex; align-items: center; gap: 8px; min-height: 24px; cu
 .dot { display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; vertical-align: middle; box-shadow: 0 0 0 1px var(--muted); }
 .chip time { color: var(--muted); margin-right: 6px; font-variant-numeric: tabular-nums; }
 .week .chip { white-space: normal; }
+.chip-row { display: flex; align-items: flex-start; min-width: 0; } /* a repeating event: its checkbox, then the chip */
+.chip-row .chip { flex: 1; min-width: 0; }
+.chip-row .chip:not(.all) { padding-left: 0; }
+.chip-row .hit, .day-events .hit { margin-right: -5px; padding-left: 2px; } /* as .line .hit, so the boxes line up */
+.chip-row input[type="checkbox"], .day-events input[type="checkbox"] { width: 13px; height: 13px; }
+.chip-row.done .chip, .day-events .done .ev-open { color: var(--muted); text-decoration: line-through; }
 /* One list per cell: events, then the day's tasks (one checkbox per line). No scrolling: rows that don't fit
    give way to "+N개" (dayList.ts fitRows), so chip, task line and "+N개" all keep one 20px row height. */
 .cell .items {
