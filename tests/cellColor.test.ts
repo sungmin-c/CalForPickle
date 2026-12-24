@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TEXT } from "../src/i18n";
-import { cellTone, contrast, parseHex, THEMES } from "../src/ui/cellColor";
+import { cellTone, contrast, MOTIF, motifOf, parseHex, THEMES } from "../src/ui/cellColor";
 
 const css: string = readFileSync(new URL("../src/ui/app.css", import.meta.url), "utf8");
 
@@ -40,6 +40,17 @@ describe("calendar themes", () => {
     const p = vars(`.tone-${cellTone(bg!)} >`);
     for (const k of ["--text", "--muted", "--accent", "--sun", "--sat"]) expect(contrast(p[k], bg!), k).toBeGreaterThanOrEqual(4.5);
   });
+  it.each(THEMES.filter((t) => t.bg))("$id: has a motif, and text still reads where it crosses one", ({ bg, line, motif }) => {
+    expect(motif).toBeTruthy();
+    expect(motifOf(bg, line)).toBe(motif);
+    const mix = "#" + [1, 3, 5].map((i) => {
+      const [a, b] = [bg!, line!].map((c) => parseInt(c.slice(i, i + 2), 16));
+      return Math.round(a + (b - a) * MOTIF).toString(16).padStart(2, "0");
+    }).join("");
+    const tone = `.tone-${cellTone(bg!)} >`, p = { ...vars(tone), ...vars(`:where(.motif)${tone}`) };
+    for (const k of ["--text", "--muted", "--accent", "--sun", "--sat"]) expect(contrast(p[k], mix), k).toBeGreaterThanOrEqual(4.5);
+  });
+  it("the default theme has no motif", () => expect(motifOf()).toBeUndefined());
   it("ids are unique, each has a name, and every colour survives a save and load", () => {
     expect(new Set(THEMES.map((t) => t.id)).size).toBe(THEMES.length);
     for (const t of THEMES) {

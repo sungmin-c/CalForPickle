@@ -45,8 +45,8 @@ export function EditorApp() {
       void invoke("editor_show", { x: Math.round(b.x * d), y: Math.round(b.y * d), w, h, up: b.up });
     }
   };
-  const done = (drafts: Draft[], refocus: boolean) => {
-    void emitTo("main", "editor-done", { day: job.day, drafts, refocus });
+  const done = (drafts: Draft[], refocus: boolean, opened: Task[]) => {
+    void emitTo("main", "editor-done", { day: job.day, drafts, refocus, opened });
     setJob(null);
     void invoke("editor_hide");
   };

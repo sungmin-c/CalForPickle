@@ -1,9 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { clampLines, commitDay, dayList, fitRows, reflow, toggleDone } from "../src/ui/dayList";
+import { clampLines, commitDay, commitEdit, dayList, fitRows, reflow, toggleDone } from "../src/ui/dayList";
 import type { Task } from "../src/model";
 import { task } from "./fixtures";
 
 const D = "2026-11-20";
+
+describe("commitEdit: a sync landed while the memo was open", () => {
+  const a = task({ id: "a", title: "A", due: D, order: 0 }), b = task({ id: "b", title: "from Pickle", due: D, order: 1 });
+  const line = (id: string, title: string, done = false) => ({ id, title, done });
+
+  it("a task that arrived meanwhile is not deleted", () => {
+    expect(commitEdit(D, [a], [a, b], [line("a", "A"), line("new", "")])).toEqual([]);
+    expect(commitEdit(D, [a], [a, b], [line("a", "A2")]).map((t) => [t.id, t.title, t.deleted])).toEqual([["a", "A2", false]]);
+  });
+  it("a line removed in the memo is still deleted", () => {
+    expect(commitEdit(D, [a, b], [a, b], [line("a", "A")]).map((t) => [t.id, t.deleted])).toEqual([["b", true]]);
+  });
+  it("only the changed fields are applied over a change made elsewhere", () => {
+    const now = { ...a, title: "A elsewhere", notes: "n" };
+    expect(commitEdit(D, [a], [now], [line("a", "A")])).toEqual([]);
+    expect(commitEdit(D, [a], [now], [line("a", "A", true)])).toMatchObject([{ title: "A elsewhere", notes: "n", status: "done" }]);
+  });
+  it("words typed into a line deleted elsewhere are kept", () => {
+    const gone = { ...a, deleted: true };
+    expect(commitEdit(D, [a], [gone], [line("a", "A typed")])).toMatchObject([{ title: "A typed", deleted: false }]);
+    expect(commitEdit(D, [a], [gone], [line("a", "A")])).toEqual([]);
+  });
+});
 
 describe("reflow", () => {
   const old = [{ id: "a", title: "윗문장", done: false }, { id: "b", title: "아랫문장", done: true }];

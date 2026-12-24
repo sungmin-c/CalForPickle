@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { tr, type Lang } from "../i18n";
 import { Modal } from "./Dialogs";
 import { DEFAULT_DIARY_WRITER } from "../agentGuide";
-import { cellTone, THEMES } from "./cellColor";
+import { cellTone, MOTIF, motifUrl, THEMES } from "./cellColor";
 import { isWriterName, MIN_OPACITY, type Settings } from "./prefs";
 
 const NAME = /^[A-Za-z0-9._-]+$/; // same rule as the Rust side
@@ -143,7 +143,7 @@ export function SettingsDialog(p: {
           <span id="set-cal" class="legend">{tr.calColors}</span>
           <div class="themes" role="group" aria-labelledby="set-cal">
             {THEMES.map((t) => (
-              <button key={t.id} type="button" class={t.bg && `tone-${cellTone(t.bg)}`} style={{ "--cell-bg": t.bg ?? "initial", "--cell-line": t.line ?? "initial" }} // initial: not the current theme's, inherited from .app
+              <button key={t.id} type="button" class={t.bg && `tone-${cellTone(t.bg)}${t.motif ? " motif" : ""}`} style={{ "--cell-bg": t.bg ?? "initial", "--cell-line": t.line ?? "initial", "--motif": t.motif && motifUrl(t.motif), "--motif-on": MOTIF }} // initial: not the current theme's, inherited from .app
                 aria-pressed={p.settings.cellBg === t.bg && p.settings.cellLine === t.line}
                 onClick={() => p.onCellColors({ cellBg: t.bg, cellLine: t.line })}>{tr.calThemes[t.id]}</button>
             ))}

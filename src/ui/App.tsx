@@ -9,7 +9,7 @@ import type { Event, Task } from "../model";
 import { agentGuide, DEFAULT_DIARY_WRITER, GUIDE_PATH } from "../agentGuide";
 import { createSync, TASKS_PATH, tauriLocal, tauriRemote, type Remote, type SyncState } from "../sync";
 import { Calendar, shift, type View } from "./Calendar";
-import { cellTone } from "./cellColor";
+import { cellTone, MOTIF, motifOf, motifUrl } from "./cellColor";
 import { routineList } from "../recur";
 import { rollingDays, today } from "./dates";
 import { wheelTarget } from "./dayList";
@@ -36,10 +36,15 @@ const noRemote: Remote = { get: notConnected, list: notConnected, put: notConnec
 
 const guideFor = (s: Settings) => agentGuide({ diaryWriter: s.diaryWriter ?? DEFAULT_DIARY_WRITER, lang: s.lang });
 
+async function onScreen() {
+  const w = getCurrentWindow();
+  return (await w.isVisible()) && !(await w.isMinimized());
+}
+
 async function boot(s: Settings, onChange: () => void, guide: () => string): Promise<Engine> {
   const hasToken = await invoke<boolean>("secret_exists").catch(() => false);
   const live = !!(s.owner && s.repo && hasToken);
-  const sync = createSync({ remote: live ? tauriRemote(s.owner!, s.repo!) : noRemote, local: tauriLocal, onChange, guide });
+  const sync = createSync({ remote: live ? tauriRemote(s.owner!, s.repo!) : noRemote, local: tauriLocal, onChange, guide, visible: onScreen });
   await sync.load();
   return { sync, live, hasToken, stop: live ? sync.start() : () => {} };
 }
@@ -362,6 +367,7 @@ export function App() {
   const go = (n: number) => (setSel(shift(view, sel, n)), setAnchor(shift(view, anchor, n)));
   const goToday = () => (setSel(now), setAnchor(now));
   const now = today();
+  const motif = motifOf(settings.cellBg, settings.cellLine);
   const pinned = settings.alwaysBottom;
   const drag = pinned ? "false" : "true"; // pinned: the header no longer moves the window
 
@@ -384,8 +390,10 @@ export function App() {
 
   return (
     // --cell-bg / --cell-line: the calendar theme from Settings; its fill also switches the page to the palette that reads on it (app.css .tone-*).
-    <div class={`app${settings.opacity < 100 ? " clear" : ""}${pinned ? " pinned" : ""}${settings.cellBg ? ` tone-${cellTone(settings.cellBg)}` : ""}`}
-      style={{ "--opacity": settings.opacity / 100, "--cell-bg": settings.cellBg, "--cell-line": settings.cellLine }}>
+    <div class={`app${settings.opacity < 100 ? " clear" : ""}${pinned ? " pinned" : ""}${settings.cellBg ? ` tone-${cellTone(settings.cellBg)}` : ""}${motif ? " motif" : ""}`}
+      style={{ "--opacity": settings.opacity / 100, "--cell-bg": settings.cellBg, "--cell-line": settings.cellLine,
+        // Fades with the window but slower (square root): at 12% opacity a motif at 12% could not be seen at all. Gone at 0%.
+        "--motif": motif && motifUrl(motif), "--motif-on": MOTIF * Math.sqrt(settings.opacity / 100) }}>
       {/* No title bar: the header's empty parts move the window (Tauri drag region applies to the marked element itself, not its children). */}
       <header class="bar" data-tauri-drag-region={drag}>
         <div class="nav" data-tauri-drag-region={drag}>

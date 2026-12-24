@@ -25,7 +25,7 @@ type Gate =
   | { state: "cleared" }
   | { state: "open" };
 
-const errorText = (e: string) => (e.startsWith("GitHub 401") ? tr.reauth : tr.unreachable(e));
+const errorText = (e: string) => (e === "public_repo" ? tr.publicNow : e.startsWith("GitHub 401") ? tr.reauth : tr.unreachable(e));
 
 /** The page of the diary window (lib.rs diary_show). Asks the password first when one is set (diaryLock.ts):
  *  every time the window opens (it is destroyed on close), or once a day. Nothing is fetched before it opens. */
@@ -178,6 +178,7 @@ function Diaries() {
         setLang(s.lang);
         if (!s.owner || !s.repo || !(await invoke<boolean>("secret_exists"))) return setList({ state: "offline" });
         const remote = tauriRemote(s.owner, s.repo);
+        if (!(await remote.isPrivate!())) return setList({ state: "error", error: "public_repo" }); // same stop as sync.ts: nothing typed here may land in a public repo
         const years = (await remote.list("diary")).filter((f) => /^diary\/\d{4}$/.test(f.path));
         const files = (await Promise.all(years.map((y) => remote.list(y.path)))).flat();
         // A day is its text (.md), its photo places (.json), or both.

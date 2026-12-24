@@ -78,6 +78,19 @@ export function commitDay(day: string, original: Task[], drafts: Draft[]): Task[
   return out;
 }
 
+/** commitDay for an edit that stayed open while a sync could land: `opened` is the day as the editor got it, `tasks` everything now.
+ *  Only what the person changed is applied, so a task that arrived meanwhile is not taken for a deleted line and a change made elsewhere is kept. */
+export function commitEdit(day: string, opened: Task[], tasks: Task[], drafts: Draft[]): Task[] {
+  return commitDay(day, opened, drafts).map((next) => {
+    const was = opened.find((t) => t.id === next.id), cur = tasks.find((t) => t.id === next.id);
+    if (!was || !cur || (cur.deleted && next.title !== was.title)) return next; // words typed into a line deleted elsewhere bring it back
+    const changed = (["title", "status", "order", "openOrder", "deleted"] as const).filter((k) => next[k] !== was[k]);
+    const out: Task = { ...cur, ...Object.fromEntries(changed.map((k) => [k, next[k]])) };
+    if (out.openOrder === undefined) delete out.openOrder;
+    return out;
+  });
+}
+
 /** Tasks to save after a click on one checkbox of a day cell. */
 export function toggleDone(day: string, list: Task[], id: string): Task[] {
   return commitDay(day, list, list.map((t) => ({ id: t.id, title: t.title, done: (t.status === "done") !== (t.id === id) })));

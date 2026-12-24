@@ -64,6 +64,8 @@ const SKEW_MS = 10 * 60_000;
 const MAX_RETRIES = 3;
 /** refresh() skips a pull when the last one is newer than this. */
 const STALE_MS = 5 * 60_000;
+/** While the window is visible, start() pulls when the last pull is older than this. */
+const HOURLY_MS = 60 * 60_000;
 /** Minutes before each automatic push retry while offline; the last one repeats. */
 const RETRY_MIN = [1, 2, 5, 10];
 
@@ -100,8 +102,10 @@ export function createSync(opts: {
   onChange?: () => void;
   /** The AGENT_GUIDE.md this app wants in the repo; read at every pull, so a settings change lands on the next sync. */
   guide?: () => string;
+  /** Whether the window is on screen: the hourly pull waits until it is. */
+  visible?: () => Promise<boolean>;
 }) {
-  const { remote, local, now = () => new Date(), debounceMs = 15_000, onChange = () => {} } = opts;
+  const { remote, local, now = () => new Date(), debounceMs = 15_000, onChange = () => {}, visible = async () => true } = opts;
   const { guide: wantGuide = () => agentGuide({ diaryWriter: DEFAULT_DIARY_WRITER, lang: "ko" }) } = opts;
   let events: Event[] = [];
   let tasks: Task[] = [];
@@ -301,7 +305,7 @@ export function createSync(opts: {
   const pull = () => net(pullNow);
   const push = () => net(pushNow);
   const syncNow = () => net(async () => (await pullNow(), await pushNow()));
-  const stale = () => !st.lastPullAt || now().getTime() - Date.parse(st.lastPullAt) > STALE_MS;
+  const stale = (ms = STALE_MS) => !st.lastPullAt || now().getTime() - Date.parse(st.lastPullAt) > ms;
   /** Pull + push unless a pull ran in the last 5 minutes. For app start and the window coming back into view. */
   const refresh = () => (stale() ? syncNow() : Promise.resolve());
 
@@ -361,13 +365,15 @@ export function createSync(opts: {
     push,
     syncNow,
     refresh,
-    /** Every minute: the 07:00 pull, or while offline a push retry after RETRY_MIN. Returns a stop function. */
+    /** Every minute: the 07:00 pull, while offline a push retry after RETRY_MIN, or the hourly pull while visible. Returns a stop function. */
     start() {
       const tick = () => {
         if (shouldDailyPull(now(), st.lastPullAt)) void syncNow();
         else if (offline && st.dirty.length && now().getTime() >= retryAt) {
           retryAt = Infinity; // one retry in flight; net() sets the next slot if it fails
           void push();
+        } else if (stale(HOURLY_MS) && (!offline || now().getTime() >= retryAt)) {
+          void visible().then((v) => (v && stale(HOURLY_MS) ? syncNow() : undefined)).catch(console.error);
         }
       };
       if (!shouldDailyPull(now(), st.lastPullAt)) void refresh(); // app start: the daily pull may be hours old

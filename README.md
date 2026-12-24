@@ -21,7 +21,7 @@ A minimalist Windows desktop calendar that an AI agent can read and write. Your 
 
 - Lives on the desktop: pinned, it sits under the desktop icons, above the wallpaper. Tray only, no taskbar button.
 - Your events and tasks are JSON files in **your own private GitHub repo** (`data/events/YYYY-MM.json`, `data/tasks.json`). The app syncs through the GitHub Contents API; Pickle (or any agent) clones the same repo and commits to `main`.
-- Edits save locally at once and push 15 s after the last change. Pulls happen once a day after 07:00 and when you press "Sync now".
+- Edits save locally at once and push 15 s after the last change. Pulls happen once a day after 07:00, every hour while the window is visible, and when you press "Sync now".
 - Times follow this PC's Windows time zone (read when the app starts). All-day events show on the same date everywhere.
 - Merging is per item id; the later `updatedAt` wins. Deletes are soft (`"deleted": true`).
 - Works offline with no GitHub at all; data then stays on this PC only.

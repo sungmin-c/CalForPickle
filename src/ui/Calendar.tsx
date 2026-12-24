@@ -5,7 +5,7 @@ import { holidayName, usHolidayName } from "../holidays";
 import { lang, tr, type Title } from "../i18n";
 import { expand } from "../recur";
 import { addDays, addMonths, byTime, monthDays, onDay, rollingDays, timeLabel, weekDays } from "./dates";
-import { clampLines, commitDay, dayList, fitRows, reflow, settle, toggleDone, type Draft } from "./dayList";
+import { clampLines, commitEdit, dayList, fitRows, reflow, settle, toggleDone, type Draft } from "./dayList";
 import { Modal } from "./Dialogs";
 import { Dot } from "./icons";
 import { memoBox } from "./memoBox";
@@ -71,9 +71,9 @@ export function Calendar(p: {
   useEffect(() => {
     if (!p.editorWin) return;
     const subs = [
-      listen<{ day: string; drafts: Draft[]; refocus: boolean }>("editor-done", ({ payload: { day, drafts, refocus } }) => {
+      listen<{ day: string; drafts: Draft[]; refocus: boolean; opened: Task[] }>("editor-done", ({ payload: { day, drafts, refocus, opened } }) => {
         setEditing(null);
-        const changed = commitDay(day, dayList(latest.current.tasks, day), drafts);
+        const changed = commitEdit(day, opened, latest.current.tasks, drafts);
         if (changed.length) latest.current.onSaveTasks(changed);
         if (refocus) setTimeout(() => document.querySelector<HTMLElement>(`[data-day="${day}"]`)?.focus());
       }),
@@ -216,9 +216,9 @@ export function Calendar(p: {
               {edit && !p.editorWin && (
                 // Dialog (or popover): it can sit above the desktop icons; leaving it (Esc, Tab, a click outside) saves like leaving the lines did.
                 <DayEditor key={d} day={d} tasks={lines} at={edit.at} events={list} popover={p.popover} onOpen={p.onOpen}
-                  onDone={(drafts, refocusDay) => {
+                  onDone={(drafts, refocusDay, opened) => {
                     setEditing(null);
-                    const changed = commitDay(d, lines, drafts);
+                    const changed = commitEdit(d, opened, latest.current.tasks, drafts);
                     if (changed.length) p.onSaveTasks(changed);
                     // After the dialog has closed: while it is modal, focus() on the page behind is ignored.
                     if (refocusDay) setTimeout(() => document.querySelector<HTMLElement>(`[data-day="${d}"]`)?.focus());
@@ -234,7 +234,7 @@ export function Calendar(p: {
 
 /** One input per line, bound to the task id, so an edit never has to guess which task a line was. Ends on Esc, Tab or focus leaving the lines. */
 export function DayEditor(p: {
-  day: string; tasks: Task[]; events: Event[]; at: number | "end"; popover: boolean; onOpen: (e: Event) => void; onDone: (d: Draft[], refocusDay: boolean) => void;
+  day: string; tasks: Task[]; events: Event[]; at: number | "end"; popover: boolean; onOpen: (e: Event) => void; onDone: (d: Draft[], refocusDay: boolean, opened: Task[]) => void;
   /** In its own window (Editor.tsx): there is no "outside" to press, the edit ends when the window loses focus. onSize reports the memo's height. */
   windowed?: boolean; onSize?: (cssHeight: number) => void;
 }) {
@@ -243,6 +243,7 @@ export function DayEditor(p: {
     const r = p.tasks.map((t) => ({ id: t.id, title: t.title, done: t.status === "done" }));
     return p.at === "end" || !r.length ? [...r, blank()] : r;
   });
+  const opened = useRef(p.tasks); // the day as the edit began: a sync may change p.tasks meanwhile
   const box = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   // Where the caret starts: the end of the clicked line ("end": the new blank line at the bottom).
@@ -290,7 +291,7 @@ export function DayEditor(p: {
   const finish = (refocusDay: boolean) => {
     if (closed.current) return;
     closed.current = true;
-    p.onDone(latest.current, refocusDay);
+    p.onDone(latest.current, refocusDay, opened.current);
   };
 
   const onKey = (ev: KeyboardEvent) => {

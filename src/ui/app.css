@@ -41,6 +41,9 @@
   --bg: #141312; --text: #eceae5; --muted: #9b978f; --line: #2f2d2a; --strong: #6e6a63; --accent: #f0714f; --tone: #262422;
   --accent-clear: #ffc4b3; --sun: #ff8f7a; --sat: #8ab4ff;
 }
+/* Over a motif the weaker text colours need more contrast. :where keeps the weight of the rules above, so .clear still wins. */
+:where(.motif).tone-light > :not(dialog) { --muted: #57544f; --accent: #a82f14; --sun: #9c2416; --sat: #1f4da6; }
+:where(.motif).tone-dark > :not(dialog) { --muted: #b5b1a9; --accent: #ff8f70; --sun: #ff9d8a; --sat: #9cc0ff; }
 /* Fields, chips and lines are mixed from the theme's own fill, so nothing keeps the default's warm paper tint. */
 .tone-light > :not(dialog), .tone-dark > :not(dialog) { --bg: var(--cell-bg); --tone: color-mix(in srgb, var(--text) 8%, var(--cell-bg)); --line: var(--cell-line); }
 
@@ -80,6 +83,12 @@ label.check { display: flex; align-items: center; gap: 8px; min-height: 24px; cu
 .app {
   display: flex; flex-direction: column; height: 100%;
   background: color-mix(in srgb, var(--cell-bg, var(--bg)) calc(var(--opacity, 1) * 100%), transparent);
+}
+/* The theme's motif (cellColor.ts), behind everything and in its line colour. A mask, so one shape serves any colour. */
+.motif { position: relative; isolation: isolate; }
+.motif::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: var(--cell-line); opacity: var(--motif-on); mask: var(--motif);
 }
 /* No title bar (tauri.conf.json): the edge is where you resize, so show it while the pointer is over the window. */
 .app:hover { box-shadow: inset 0 0 0 1px var(--strong); }
@@ -348,6 +357,7 @@ dialog form { display: grid; gap: 12px; }
   min-height: 44px; border-color: var(--cell-line, var(--strong)); color: var(--text);
   background: linear-gradient(var(--cell-line, var(--line)) 0 0) 0 12px / 100% 1px no-repeat var(--cell-bg, var(--bg)); padding-top: 14px;
 }
+.themes .motif::before { mask-size: 72px; }
 .themes button[aria-pressed="true"] { outline: 2px solid var(--pick); outline-offset: 2px; font-weight: 650; }
 .themes { --pick: var(--text); }
 .device { display: grid; gap: 8px; }

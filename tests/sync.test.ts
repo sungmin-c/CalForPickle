@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseTasks, serializeEvents, serializeTasks } from "../src/model";
 import { agentGuide } from "../src/agentGuide";
 import { TEXT } from "../src/i18n";
@@ -332,5 +332,61 @@ describe("evening check-in in AGENT_GUIDE.md and the setup prompt", () => {
     expect(g).toContain("20:00");
     expect(TEXT.ko.agentPrompt("o/r")).toContain("20:00");
     expect(TEXT.en.agentPrompt("o/r")).toContain("20:00");
+  });
+});
+
+describe("start: hourly pull while the window is visible", () => {
+  afterEach(() => vi.useRealTimers());
+  const run = async () => {
+    vi.useFakeTimers({ now: at("2026-11-15T09:00:00+09:00") });
+    const r = fakeRemote({ "data/tasks.json": "[]\n" });
+    const w = { visible: true, down: false, pulls: 0 };
+    const list = r.remote.list;
+    r.remote.list = async (d) => {
+      if (d === "data") w.pulls++;
+      if (w.down) throw new Error("down");
+      return list(d);
+    };
+    const sync = createSync({ remote: r.remote, local: memLocal(), visible: async () => w.visible });
+    await sync.load();
+    const stop = sync.start();
+    await vi.advanceTimersByTimeAsync(1_000);
+    w.pulls = 0; // the pull at start is not under test
+    return { w, stop, minutes: (n: number) => vi.advanceTimersByTimeAsync(n * 60_000) };
+  };
+
+  it("pulls once an hour", async () => {
+    const { w, stop, minutes } = await run();
+    await minutes(59);
+    expect(w.pulls).toBe(0);
+    await minutes(2);
+    expect(w.pulls).toBe(1);
+    await minutes(62);
+    expect(w.pulls).toBe(2);
+    stop();
+  });
+
+  it("waits while hidden, then pulls within a minute of showing", async () => {
+    const { w, stop, minutes } = await run();
+    w.visible = false;
+    await minutes(180);
+    expect(w.pulls).toBe(0);
+    w.visible = true;
+    await minutes(1);
+    expect(w.pulls).toBe(1);
+    stop();
+  });
+
+  it("backs off while offline instead of trying every minute", async () => {
+    const { w, stop, minutes } = await run();
+    w.down = true;
+    await minutes(121);
+    expect(w.pulls).toBeGreaterThan(1);
+    expect(w.pulls).toBeLessThan(12); // 1, 2, 5, then every 10 minutes
+    w.down = false;
+    const before = w.pulls;
+    await minutes(11);
+    expect(w.pulls).toBe(before + 1);
+    stop();
   });
 });
