@@ -1,7 +1,7 @@
 import type { Lang } from "./i18n";
 
 export const GUIDE_PATH = "AGENT_GUIDE.md";
-const MARKER = "<!-- agent-guide v18 -->";
+const MARKER = "<!-- agent-guide v19 -->";
 export const DEFAULT_DIARY_WRITER = "Pickle";
 
 /** The repo guide is app-owned: any difference from what this app would write (old version, other diary writer) is rewritten. */
@@ -100,6 +100,11 @@ Task (\`data/tasks.json\`, array):
   4. If that date was in \`doneDates\`, remove it and set the task's \`status\` to \`"done"\`.
   5. To change that day again, edit this task; do not add another.
   - To only cancel that day, do step 2 and add no task.
+- **Changing the whole series** (the user said every week, or answered "the whole series"):
+  1. Time, title, place or color: edit the event itself and update \`updatedAt\`. Keep \`recurrence\`, \`exdates\` and \`doneDates\`. For a time change, keep the date in \`start\` and change only the clock times; if only the start time moves, keep the original length. Past occurrences show the new values too; tell the user.
+  2. Weekday or repeat rule: do not edit it in place, or past \`doneDates\` and \`exdates\` stop matching. End the old event the day before the change takes effect (\`UNTIL\`, see \`recurrence\`) and, in the same commit, add a new event with a fresh \`id\` whose \`start\` is the first new occurrence. If the old rule had \`COUNT\`, give the new one only the occurrences left (dates in \`exdates\` count as used). Do not copy \`doneDates\` or \`exdates\`.
+  3. Days moved earlier ("Changing one occurrence") are separate tasks. Look for open tasks for this event due today or later. If there are any, name them and ask, before writing, whether to change them too. Yes: make the same change in those tasks, do not add new ones. No or no clear answer: leave them and say so. Never change done or past tasks.
+  4. In step 2, an occurrence that such an open task replaces must not show twice. If possible, start the new event after it. Otherwise add its new date to the new event's \`exdates\` and, if the new event has \`COUNT\`, raise \`COUNT\` by one for each date added.
 - \`hidden\`: \`true\` keeps a repeating event off the calendar and \`upcoming.json\` without deleting it (the user's "hide"). It goes after \`exdates\` and \`doneDates\`. Omit the key when not hidden; leave it as is when present. To skip a single day use \`exdates\`, not this.
 - \`color\`: color dot before the title, \`"#RRGGBB"\` (6 hex digits). Never put HTML (\`<font>\` etc.) in a title; use this key. Any other format makes the app hold back merging that file.
 - Omit \`color\`, \`tz\`, \`due\`, \`priority\`, \`order\`, \`openOrder\` when they have no value. Always write every other key (empty value \`""\`).
