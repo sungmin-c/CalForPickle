@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
 import type { Task } from "../model";
 import { SWATCHES } from "./Dialogs";
+import { Trash } from "./icons";
 import { panelOrder, topOrder } from "./move";
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -22,6 +23,7 @@ export function TaskPanel(p: { tasks: Task[]; today: string; onSave: (t: Task) =
   const [colorOf, setColorOf] = useState(""); // the card whose colours are showing
   const [sel, setSel] = useState<Set<string> | null>(null); // done list in select mode: the ids picked for delete
   const [ask, setAsk] = useState(false); // asking before the delete
+  const [dropId, setDropId] = useState(""); // done card waiting for its delete to be confirmed
   // Dated tasks live in their day cell; the panel keeps only the undated ones.
   const live = p.tasks.filter((t) => !t.deleted && !t.due);
   const open = live.filter((t) => t.status !== "done").sort(panelOrder);
@@ -87,6 +89,19 @@ export function TaskPanel(p: { tasks: Task[]; today: string; onSave: (t: Task) =
           <span class={isDone ? "done" : ""}>{t.title || tr.untitled}</span>
           {m.text && <span class={`meta${m.late ? " late" : ""}`}>{m.text}</span>}
         </button>
+        {isDone && !sel && (
+          <button type="button" class="icon" title={tr.delete} aria-label={`${tr.delete}: ${t.title || tr.untitled}`}
+            onClick={() => setDropId(t.id)}><Trash /></button>
+        )}
+        {dropId === t.id && isDone && !sel && (
+          <div class="confirm" role="group" aria-label={tr.delete}>
+            <p>{tr.confirmDeleteMemo(t.title || tr.untitled)}</p>
+            <div class="actions">
+              <button type="button" class="danger" onClick={() => (setDropId(""), p.onSave({ ...t, deleted: true }))}>{tr.delete}</button>
+              <button type="button" onClick={() => setDropId("")}>{tr.cancel}</button>
+            </div>
+          </div>
+        )}
         {colorOf === t.id && !pick && (
           <div class="swatches" role="group" aria-label={tr.color}>
             <button type="button" class="swatch none" aria-pressed={!t.color} aria-label={tr.noColor} title={tr.noColor} onClick={() => paint(t)} />

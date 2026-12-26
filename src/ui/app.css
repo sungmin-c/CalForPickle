@@ -303,6 +303,8 @@ html:has(.editor-win) { overflow: hidden; } /* the page itself showed a bar whil
 .dotbtn .dot, .card > .dot { margin: 0; }
 .card > .dot { margin-top: 7px; }
 .card .swatches { flex-basis: 100%; display: grid; grid-template-columns: repeat(5, 24px); padding-top: 4px; }
+.card > .icon { flex: none; width: 24px; height: 24px; min-height: 0; margin-block: -1px; border: 0; }
+.card > .confirm { flex-basis: 100%; padding-top: 4px; }
 .donebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; min-height: 32px; }
 .donebar.end { justify-content: flex-end; }
 .tasks details > .confirm { margin: 4px 0 8px; }
